@@ -1,3 +1,14 @@
+import { ChatHistory } from "./ChatHistory";
+import {
+  saveThread,
+  removeThread,
+  type Thread,
+  type ChatTurn,
+} from "./chatHistory";
+import { useChatDiagram } from "./ReflectionFlow";
+import { connected, reflect } from "./localAI";
+import { CodeXml } from "lucide-react";
+import type { Preview } from "./reflectStream";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -17,14 +28,18 @@ import { Gemini } from "./Gemini";
 import { useVoiceNote } from "./useVoiceNote";
 import { newPage, savePage } from "./studio/pages";
 import { reply } from "./studio/conversation";
-import { engine, spend, usePreferences, type Exchange } from "./preferences";
+import { engine, spend, useAvailability, usePreferences } from "./preferences";
 import "./studio/studio.css";
 import "./new-entry.css";
 
 export default function NewEntry({ onSaved }: { onSaved: () => void }) {
+  const [current, openThread] = useState<Thread>();
   const [session, reset] = useState(0);
   useEffect(() => {
-    const clear = () => reset((id) => id + 1);
+    const clear = () => {
+      openThread(undefined);
+      reset((id) => id + 1);
+    };
     window.addEventListener("pagehide", clear);
     return () => window.removeEventListener("pagehide", clear);
   }, []);
@@ -32,16 +47,22 @@ export default function NewEntry({ onSaved }: { onSaved: () => void }) {
     <Conversation
       key={session}
       onSaved={onSaved}
-      end={() => reset(session + 1)}
+      initial={current}
+      end={(thread) => {
+        openThread(thread);
+        reset(session + 1);
+      }}
     />
   );
 }
 function Conversation({
   onSaved,
+  initial,
   end,
 }: {
   onSaved: () => void;
-  end: () => void;
+  initial?: Thread;
+  end: (thread?: Thread) => void;
 }) {
   const { t, lang } = usePage();
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -66,22 +87,30 @@ function Conversation({
     if (!dialog?.open || dialog.hasAttribute("data-closing")) return;
     // Keep the modal and its contents mounted until the exit transition settles.
     dialog.setAttribute("data-closing", "");
-    const transitions = dialog.getAnimations().filter(
-      (animation) => animation instanceof CSSTransition,
-    );
+    const transitions = dialog
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
     await Promise.allSettled(transitions.map((item) => item.finished));
     dialog.close();
     dialog.removeAttribute("data-closing");
   }
   const settingsLabel = t("إعدادات المحادثة", "Chat settings");
   const [page] = useState(() => newPage(t));
+  const id = initial?.id ?? page.id;
+  const [latest, update] = useState<Thread>();
+  const [storageError, storageFail] = useState(false);
   const [turns, setTurns] = useState<
-    (Exchange & { audio?: string; backup: boolean })[]
-  >([]);
+    (ChatTurn & { audio?: string; events?: string[] })[]
+  >(initial?.turns ?? []);
+  const inspector = useRef<HTMLDialogElement>(null);
+  const [selected, select] = useState<number>();
+  const events = selected === undefined ? undefined : turns[selected]?.events;
   const [draft, edit] = useState("");
   const [starter, choose] = useState<{ mood: number; original: string } | null>(
     null,
   );
+  const [live, preview] = useState<Preview>();
+  const diagram = useChatDiagram(turns, live?.mermaid);
   const [pending, setPending] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, fail] = useState(false);
@@ -105,8 +134,10 @@ function Conversation({
   const provider = engine(prefs);
   const EngineIcon = provider === "backup" ? Zap : Gemini;
   const limited = provider !== "personal";
-  const exhausted = limited && !prefs.left;
-  const done = !!turns.length && !prefs.continuous;
+  const available = useAvailability(provider);
+  const exhausted = limited && (!available || !prefs.left);
+  const [extraTurn, allowTurn] = useState(false);
+  const done = !!turns.length && !prefs.continuous && !extraTurn;
   useEffect(() => () => request.current?.abort(), []);
   useLayoutEffect(() => {
     const el = input.current;
@@ -123,7 +154,7 @@ function Conversation({
   useLayoutEffect(() => {
     const stream = log.current;
     if (stream) stream.scrollTop = stream.scrollHeight;
-  }, [turns, pending]);
+  }, [turns, pending, live]);
   async function send() {
     const audio = voice.clip;
     const message = draft.trim();
@@ -144,24 +175,52 @@ function Conversation({
     edit("");
     if (!audio) input.current?.focus();
     try {
-      const assistant = await reply(
-        {
-          entryId: page.id,
-          text: "",
-          message,
-          history: turns,
-          provider: engine(prefs),
-          tone: prefs.tone,
-          locale: lang,
-        },
-        ctrl.signal,
-      );
+      const payload = {
+        text: "",
+        message,
+        history: turns,
+        provider,
+        tone: prefs.tone,
+        locale: lang,
+      };
+      const events: string[] = [];
+      const result =
+        connected && message
+          ? await reflect(payload, ctrl.signal, preview, (line) =>
+              events.push(line),
+            )
+          : undefined;
+      const assistant =
+        result?.advice ??
+        (connected
+          ? t(
+              "التسجيل على جهازك فقط. أضف نصًا للحصول على رد.",
+              "Audio stays on this device. Add text for a reply.",
+            )
+          : await reply(payload, ctrl.signal));
       if (ctrl.signal.aborted) return;
       if (spend(provider)) {
-        setTurns([
+        const nextTurns = [
           ...turns,
-          { user: message, assistant, audio, backup: provider === "backup" },
-        ]);
+          {
+            user: message,
+            assistant,
+            mermaid: result?.mermaid || undefined,
+            events: result ? events : undefined,
+            audio,
+            backup: provider === "backup",
+          },
+        ];
+        if (!temporary && message) {
+          try {
+            update(await saveThread(id, nextTurns));
+            storageFail(false);
+          } catch {
+            storageFail(true);
+          }
+        }
+        setTurns(nextTurns);
+        allowTurn(false);
         voice.clearDraft();
       } else edit(message);
     } catch {
@@ -171,6 +230,7 @@ function Conversation({
       }
     } finally {
       request.current = null;
+      preview(undefined);
       setPending("");
     }
   }
@@ -184,11 +244,16 @@ function Conversation({
     try {
       await savePage({
         ...page,
+        chatId: id,
         text,
         prompt: undefined,
         conversation: turns
           .filter((turn) => turn.user)
-          .map(({ user, assistant }) => ({ user, assistant })),
+          .map(({ user, assistant, mermaid }) => ({
+            user,
+            assistant,
+            mermaid,
+          })),
         writtenAt: Date.now(),
         updated: Date.now(),
         content: {
@@ -237,12 +302,15 @@ function Conversation({
       : hour >= 12 && hour < 18
         ? t("طاب يومك،", "Good afternoon,")
         : t("مساء الخير،", "Good evening,");
-  const providerName =
-    provider === "personal"
+  const providerName = !available
+    ? t("الخدمة غير متاحة", "AI unavailable")
+    : provider === "personal"
       ? t("مفتاحك الشخصي", "Personal key")
       : provider === "backup"
         ? t("المحرك البديل", "Backup AI")
-        : t("Gemini • مشترك", "Gemini • Shared");
+        : connected
+          ? t("ضيف", "Guest") + " · " + prefs.left + "/10"
+          : t("Gemini • مشترك", "Gemini • Shared");
   const temporaryHint = t(
     "لا تُحفظ في سجل المحادثات",
     "Not saved to chat history",
@@ -280,7 +348,21 @@ function Conversation({
       ))}
     </div>
   );
-  const closeLabel = t("إنهاء المحادثة", "End chat");
+  const closeLabel = temporary
+    ? t("إنهاء المحادثة", "End chat")
+    : t("حذف المحادثة", "Delete chat");
+  async function discard() {
+    if (!temporary && (initial || latest)) {
+      try {
+        await removeThread(id);
+      } catch {
+        confirm.current?.close();
+        fail(true);
+        return;
+      }
+    }
+    end();
+  }
   return (
     <main
       className="entry-chat"
@@ -313,6 +395,30 @@ function Conversation({
         aria-label={t("فضفضة", "Talk it through")}
       >
         <div className="chat-top">
+          <ChatHistory
+            active={id}
+            latest={latest}
+            temporary={temporary}
+            busy={!!pending || saving || voice.busy}
+            switchTo={(thread) => {
+              if (thread?.id === id) return true;
+              if (
+                (draft.trim() ||
+                  voice.clip ||
+                  turns.some((turn) => turn.audio) ||
+                  storageError) &&
+                !window.confirm(
+                  t(
+                    "هل تريد المغادرة؟ ستفقد المسودة والتسجيلات وأي رسائل لم تُحفظ.",
+                    "Leave this chat? Drafts, voice recordings and unsaved messages will be lost.",
+                  ),
+                )
+              )
+                return false;
+              end(thread);
+              return true;
+            }}
+          />
           <button
             className="engine-link"
             aria-label={providerName + " · " + settingsLabel}
@@ -346,7 +452,7 @@ function Conversation({
                 aria-label={t("محادثة مؤقتة", "Temporary Chat")}
                 aria-pressed={temporary}
                 aria-describedby="temp-hint"
-                disabled={saving || !!pending || (temporary && started)}
+                disabled={saving || started}
                 onClick={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
                   veil.current?.style.setProperty(
@@ -369,7 +475,7 @@ function Conversation({
                 className="chat-end"
                 aria-label={closeLabel}
                 title={closeLabel}
-                disabled={saving}
+                disabled={saving || !!pending}
                 onClick={() => confirm.current?.showModal()}
               >
                 <Trash2 size={17} />
@@ -411,7 +517,7 @@ function Conversation({
             inert={!started}
           >
             <div role="log" aria-live="polite">
-              {turns.map(({ user, assistant, audio, backup }, i) => (
+              {turns.map(({ user, assistant, audio, backup, events }, i) => (
                 <div key={i}>
                   <div className="chat-mine">
                     {audio && (
@@ -428,7 +534,26 @@ function Conversation({
                     <span className="talk-spark-badge">
                       {backup ? <Zap size={18} /> : <Gemini size={18} />}
                     </span>
-                    <bdi dir="auto">{assistant}</bdi>
+                    <div className="reply-body">
+                      <bdi dir="auto">{assistant}</bdi>
+                      <div className="reply-tools">
+                        {diagram.button(i)}
+                        {events && (
+                          <button
+                            type="button"
+                            className="inspect-reply"
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              select(i);
+                              inspector.current?.showModal();
+                            }}
+                          >
+                            <CodeXml size={16} />
+                            {t("الرد الخام", "Raw response")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                   {i === turns.length - 1 &&
                     !pending &&
@@ -464,13 +589,30 @@ function Conversation({
                     <span className="talk-spark-badge">
                       <EngineIcon size={18} />
                     </span>
-                    …
+                    <div className="reply-body" aria-busy="true">
+                      {live?.advice ? (
+                        <bdi dir="auto">{live.advice}</bdi>
+                      ) : (
+                        <span className="reply-wait">
+                          {t("يكتب الآن…", "Writing…")}
+                        </span>
+                      )}
+                      {diagram.button(turns.length)}
+                    </div>
                   </div>
                 </>
               )}
             </div>
           </div>
         </div>
+        {storageError && (
+          <div role="alert">
+            {t(
+              "تعذر حفظ المحادثة في هذا المتصفح.",
+              "Couldn’t save this chat in this browser.",
+            )}
+          </div>
+        )}
         {error && (
           <div role="alert">
             {t(
@@ -480,8 +622,17 @@ function Conversation({
           </div>
         )}
         {done ? (
-          <div>
+          <div className="thread-continue">
             {t("انتهت المحادثة حسب إعداداتك.", "Single turn complete.")}
+            <button
+              type="button"
+              onClick={() => {
+                allowTurn(true);
+                requestAnimationFrame(() => input.current?.focus());
+              }}
+            >
+              {t("أرسل رسالة أخرى", "Send another message")}
+            </button>
           </div>
         ) : (
           <form
@@ -564,14 +715,25 @@ function Conversation({
             />
             <div className="chat-actions">
               <small>
-                {exhausted
-                  ? t("انتهت ردود اليوم", "No replies left today")
-                  : limited
-                    ? t(
-                        `متبقي اليوم: ${prefs.left}/10`,
-                        `${prefs.left}/10 left today`,
-                      )
-                    : t("مفتاح شخصي", "Personal key")}
+                {exhausted ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      change({ provider: "personal" });
+                      setEditing(true);
+                      options.current?.showModal();
+                    }}
+                  >
+                    {t("استخدم مفتاحك", "Use your own key")}
+                  </button>
+                ) : limited ? (
+                  t(
+                    `متبقي اليوم: ${prefs.left}/10`,
+                    `${prefs.left}/10 left today`,
+                  )
+                ) : (
+                  t("مفتاح شخصي", "Personal key")
+                )}
               </small>
               {!voice.busy && !voice.clip && (
                 <button
@@ -616,10 +778,7 @@ function Conversation({
       >
         <div className="options-head">
           <h2 id="options-title">{settingsLabel}</h2>
-          <button
-            aria-label={t("إغلاق", "Close")}
-            onClick={closeOptions}
-          >
+          <button aria-label={t("إغلاق", "Close")} onClick={closeOptions}>
             <X size={20} />
           </button>
         </div>
@@ -635,17 +794,57 @@ function Conversation({
           </div>
         )}
       </dialog>
+      <dialog
+        className="response-inspector"
+        ref={inspector}
+        dir={dir}
+        aria-labelledby="raw-title"
+        onClose={() => select(undefined)}
+      >
+        <form method="dialog">
+          <strong id="raw-title">
+            <CodeXml size={19} />
+            {t("الرد الخام", "Raw response")}
+          </strong>
+          <button aria-label={t("إغلاق", "Close")}>
+            <X size={18} />
+          </button>
+        </form>
+        {events && (
+          <div className="response-content">
+            <pre dir="ltr">
+              {JSON.stringify(JSON.parse(events[events.length - 1]), null, 2)}
+            </pre>
+            <details>
+              <summary>
+                {t("بيانات البث الأصلية", "Raw stream")} · NDJSON
+              </summary>
+              <pre dir="ltr">{events.join("\n")}</pre>
+            </details>
+          </div>
+        )}
+      </dialog>
+      {diagram.dialog}
       <dialog ref={confirm} dir={dir} className="chat-confirm">
-        <h2>{t("إنهاء المحادثة؟", "End this chat?")}</h2>
+        <h2>
+          {temporary
+            ? t("إنهاء المحادثة؟", "End this chat?")
+            : t("حذف المحادثة؟", "Delete this chat?")}
+        </h2>
         <p>
-          {t(
-            "ستُحذف الرسائل والتسجيلات من هذه المحادثة.",
-            "This clears your messages, draft and voice notes.",
-          )}
+          {temporary
+            ? t(
+                "ستُحذف الرسائل والتسجيلات من هذه المحادثة.",
+                "This clears your messages, draft and voice notes.",
+              )
+            : t(
+                "ستُحذف المحادثة من السجل. ستبقى أي نسخة حفظتها في يومياتك.",
+                "This removes the chat from history. Any copies saved to My Journal will remain.",
+              )}
         </p>
         <form method="dialog">
           <button>{t("رجوع", "Go back")}</button>
-          <button type="button" onClick={end}>
+          <button type="button" onClick={discard}>
             {closeLabel}
           </button>
         </form>

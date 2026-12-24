@@ -1,5 +1,6 @@
+import { connected, personalKey, verifyGuest } from "./localAI";
 import { useEffect, useSyncExternalStore } from "react";
-export type Exchange = { user: string; assistant: string };
+export type Exchange = { user: string; assistant: string; mermaid?: string };
 export type Hex = `#${string}`;
 export type Picture = number | string | null;
 export type Options = {
@@ -31,11 +32,20 @@ const defaults: Options = {
   continuous: true,
   tone: "listener",
   day: today(),
-  left: 8,
+  left: 10,
 };
 function read(): Options {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(key) || "{}") };
+    const saved = {
+      ...defaults,
+      ...JSON.parse(localStorage.getItem(key) || "{}"),
+    };
+    if (connected) {
+      saved.keySaved = !!personalKey();
+      if (!saved.keySaved && saved.provider === "personal")
+        saved.provider = "shared";
+    }
+    return saved;
   } catch {
     return defaults;
   }
@@ -88,7 +98,34 @@ function change(update: Partial<Options>) {
   publish(next);
   return true;
 }
+let available: string[] | undefined;
+export function useAvailability(provider: Options["provider"]) {
+  const names = useSyncExternalStore(subscribe, () => available);
+  if (!connected || provider === "personal" || !names) return true;
+  return names.some((name) => provider !== "backup" || name !== "Gemini");
+}
+if (connected && document.querySelector("#view-data[data-guest]")) {
+  let day = "";
+  window.addEventListener("guest-remaining", (e) => {
+    const left = (e as CustomEvent<number>).detail;
+    if (state.left !== left) publish({ ...state, left });
+  });
+  const refresh = () =>
+    verifyGuest()
+      .then((info) => {
+        day = info.day;
+        available = info.providers;
+        publish({ ...state });
+      })
+      .catch(() => {});
+  void refresh();
+  window.addEventListener("focus", refresh);
+  setInterval(() => {
+    if (day !== new Date().toISOString().slice(0, 10)) void refresh();
+  }, 60000);
+}
 function reset() {
+  if (connected) return;
   if (state.day !== today()) change({ day: today(), left: 10 });
 }
 export function usePreferences() {
@@ -115,13 +152,16 @@ export function engine(p: Options) {
 }
 // Local preview boundary. A connected service must own quota and key validation.
 export function spend(provider = engine(state)) {
+  if (connected) return true;
   reset();
   if (provider === "personal") return true;
   if (state.left <= 0) return false;
   change({ left: state.left - 1 });
   return true;
 }
-export async function testKey(value: string) {
-  await new Promise((resolve) => setTimeout(resolve, 680));
-  return /^AIza[\w-]{20,}$/.test(value);
+export function hasGeminiKeyFormat(value: string) {
+  return (
+    value.length <= 256 &&
+    /^(?:AIza[\w-]{20,}|AQ\.[A-Za-z0-9._~-]{20,}={0,2})$/.test(value)
+  );
 }

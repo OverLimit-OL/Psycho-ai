@@ -5,6 +5,9 @@ import { BurgerIcon, DrawerLink } from "./MobileMenu";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  BookHeart,
+  ChartColumn,
+  NotebookPen,
   CalendarDays,
   ChartNoAxesColumn,
   ChevronDown,
@@ -15,7 +18,32 @@ import {
 } from "lucide-react";
 import { usePage } from "./model";
 
-function useJournalLinks() {
+export function useJournalTools() {
+  const { data, t } = usePage();
+  if (!data.props.staticPreview) return [];
+  return [
+    {
+      href: "/reports",
+      icon: ChartColumn,
+      label: t("التقارير", "Reports"),
+      description: t("مراجعة أسبوعية وشهرية", "Weekly and monthly reviews"),
+    },
+    {
+      href: "/memories",
+      icon: BookHeart,
+      label: t("الذكريات", "Memories"),
+      description: t("استرجع لحظات من يومياتك", "Revisit past entries"),
+    },
+    {
+      href: "/templates",
+      icon: NotebookPen,
+      label: t("قوالب الكتابة", "Writing templates"),
+      description: t("ابدأ بتمرين موجّه", "Start a guided exercise"),
+    },
+  ].map((link) => ({ ...link, current: link.href === "/" + data.view }));
+}
+
+export function useJournalLinks() {
   const { t, data } = usePage();
   return [
     {
@@ -34,7 +62,9 @@ function useJournalLinks() {
       href: data.props.staticPreview ? "/write" : "/history",
       label: t("يومياتي", "My journal"),
       icon: BookOpen,
-      current: ["write", "reader", "archive"].includes(data.view),
+      current: ["write", "reader", "archive", "templates", "memories"].includes(
+        data.view,
+      ),
     },
     ...(data.props.staticPreview
       ? [
@@ -42,7 +72,7 @@ function useJournalLinks() {
             href: "/insights",
             label: t("الإحصاءات", "Insights"),
             icon: ChartNoAxesColumn,
-            current: data.view === "insights",
+            current: ["insights", "reports"].includes(data.view),
           },
           {
             href: "/calendar",
@@ -66,7 +96,11 @@ const smallHeader = matchMedia("(max-width:980px)");
 export function AccountMenu({ picture }: { picture: Picture }) {
   const { data, t, lang, showFlame, streak = 0 } = usePage();
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const links = useJournalLinks();
+  const tools = useJournalTools();
+  const links = useJournalLinks().map((link) => ({
+    ...link,
+    current: link.current && !tools.some((tool) => tool.current),
+  }));
   const days = streak.toLocaleString("ar-EG");
   const identity = (
     <span>
@@ -177,7 +211,7 @@ export function AccountMenu({ picture }: { picture: Picture }) {
               <ProfileAvatar picture={picture} />
               {identity}
             </strong>
-            {[...links, settings].map((link) => (
+            {[...links, ...tools, settings].map((link) => (
               <DrawerLink key={link.href} dir={dir} {...link} />
             ))}
             <a className="login" href={signOut.href} dir={dir}>
@@ -190,12 +224,18 @@ export function AccountMenu({ picture }: { picture: Picture }) {
               <ProfileAvatar picture={picture} />
               {identity}
             </strong>
-            {[settings, signOut].map(({ href, icon: Icon, label }) => (
-              <a key={href} href={href}>
-                <Icon size={18} />
-                {label}
-              </a>
-            ))}
+            {[...tools, settings, signOut].map(
+              ({ href, icon: Icon, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  aria-current={href === "/" + data.view ? "page" : undefined}
+                >
+                  <Icon size={18} />
+                  {label}
+                </a>
+              ),
+            )}
           </div>
         ))}
     </div>

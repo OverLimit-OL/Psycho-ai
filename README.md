@@ -4,14 +4,14 @@
     <strong>Your AI-Powered Mental Wellness Companion</strong>
   </p>
   <p align="center">
-    An intelligent emotional wellness platform that analyzes diary entries and provides non-medical psychological insights — powered by Google Gemini AI.
+    An intelligent emotional wellness platform that analyzes diary entries and provides non-medical psychological insights — with streamed reflections and optional provider failover.
   </p>
   <p align="center">
     <a href="https://psychoai.pythonanywhere.com/"><img src="https://img.shields.io/badge/🔗_Live_Demo-psychoai.pythonanywhere.com-blue?style=for-the-badge" alt="Live Demo"></a>
     <br/>
     <img src="https://img.shields.io/badge/python-3.12+-blue?logo=python&logoColor=white" alt="Python 3.12+">
     <img src="https://img.shields.io/badge/flask-3.x-black?logo=flask&logoColor=white" alt="Flask">
-    <img src="https://img.shields.io/badge/AI-Gemini_2.5_Flash-4285F4?logo=google&logoColor=white" alt="Gemini AI">
+    <img src="https://img.shields.io/badge/AI-Gemini-4285F4?logo=google&logoColor=white" alt="Gemini AI">
     <img src="https://img.shields.io/badge/license-CC0_1.0-green" alt="License">
   </p>
 </p>
@@ -20,7 +20,7 @@
 
 ## 📖 About
 
-**PsychoAI** is a web-based emotional wellness tool designed to bridge the gap between daily psychological challenges and professional support. Users write diary entries enriched with clinical metadata (sleep hours, energy level, appetite, physical symptoms), and the AI analyzes the text to detect emotional patterns, assess risk levels, and deliver personalized well-being guidance — all in **Arabic**.
+**PsychoAI** is a web-based emotional wellness tool designed to bridge the gap between daily psychological challenges and professional support. Users write diary entries enriched with check-in details (sleep hours, energy level, appetite, physical symptoms), and the AI analyzes the text to detect emotional patterns, assess risk levels, and deliver personalized well-being guidance — in the language of the entry.
 
 > **⚠️ Disclaimer:** PsychoAI is **not** a medical tool. It provides general emotional insights and well-being guidance only. Always consult a licensed professional for medical advice.
 
@@ -29,7 +29,7 @@
 ## ✨ Features
 
 ### 🤖 AI Emotional Analysis
-- Analyzes diary entries using **Gemini 2.5 Flash** with structured JSON output via **Pydantic** schemas
+- Analyzes diary entries through Gemini, with optional Groq and Cerebras fallback, and validates the final JSON with Pydantic
 - Scores **anxiety**, **stress**, and **depression** on a 0–10 scale
 - Classifies emotional state into **Low / Medium / High** risk levels
 - Detects **trigger words** that may indicate emotional distress
@@ -40,7 +40,7 @@
 - **Email/Password** registration with strong password policy (8+ chars, uppercase, number, symbol)
 - **Google OAuth 2.0** sign-in for quick access
 - **CSRF protection** via Flask-WTF on all forms
-- **Fernet encryption** for API keys stored in the database
+- Guest access with 10 shared AI requests per network per UTC day, or a personal Gemini key kept in tab storage
 - Secure session management with HTTPOnly cookies
 
 ### 📊 Dashboard & History
@@ -61,10 +61,9 @@
 | Layer           | Technology                                                                 |
 | --------------- | -------------------------------------------------------------------------- |
 | **Backend**     | Flask 3.x · Flask-Session · Flask-WTF · CSRFProtect                        |
-| **AI Engine**   | Google Gemini 2.5 Flash via `google-genai` SDK                             |
+| **AI Engine**   | Gemini, Groq and Cerebras via HTTPX streaming                             |
 | **Database**    | SQLite (via `sqlite3`)                                                     |
 | **Auth**        | Werkzeug (password hashing) · Google OAuth 2.0 (`google-auth`)             |
-| **Encryption**  | Fernet symmetric encryption (`cryptography`)                               |
 | **Validation**  | Pydantic (AI response schemas) · WTForms · CSRF tokens                     |
 | **Frontend**    | Jinja2 Templates · HTML · CSS · JavaScript                                 |
 | **Deployment**  | PythonAnywhere                                                             |
@@ -78,7 +77,7 @@ PsychoAI/
 ├── main.py                  # Flask app — routes, auth, admin, API
 ├── base_ai/
 │   ├── __init__.py
-│   └── psycho.py            # PsychoAnalyzer — Gemini AI integration & Pydantic schemas
+│   └── psycho.py            # PsychoAnalyzer — Provider streaming and Pydantic validation
 ├── templates/
 │   ├── home.html             # Landing page
 │   ├── login.html            # Login page (email + Google OAuth)
@@ -104,7 +103,7 @@ PsychoAI/
 ### Prerequisites
 
 - **Python 3.12+**
-- A [Google Gemini API key](https://ai.google.dev/)
+- A configured provider or a personal Gemini key for live responses
 - *(Optional)* A [Google OAuth 2.0 Client ID](https://console.cloud.google.com/apis/credentials) for Google Sign-In
 
 ### Installation
@@ -125,25 +124,27 @@ pip install -r requirements.txt
 
 ### Configuration
 
-Create a `.env` file in the project root:
+### Guest access and streaming
 
-```env
-GOOGLE_CLIENT_ID=your_google_oauth_client_id
-FERNET_KEY=your_fernet_encryption_key
-```
+Choose **Continue as guest** at `/guest`. Home shows the remaining allowance, reset time, privacy details and a shortcut to **Settings → AI**. The standalone frontend runs sample replies only. Run Flask for live replies.
 
-| Variable           | Required | Description                                                                 |
-| ------------------ | -------- | --------------------------------------------------------------------------- |
-| `FERNET_KEY`       | Yes      | Encrypts each user's saved Gemini API key. The app will not start without it. |
-| `GOOGLE_CLIENT_ID` | Optional | Enables Google OAuth login. Email/password auth still works without it.      |
+Configure shared keys in the process environment or an untracked project-root `.env`. Never use Vite variables for secrets. Missing providers are skipped. Set `GOOGLE_CLIENT_ID` separately for optional account sign-in.
 
-> **💡 Tip:** Generate a Fernet key with:
-> ```python
-> from cryptography.fernet import Fernet
-> print(Fernet.generate_key().decode())
-> ```
+| Order | API | Default model | Server configuration |
+| --- | --- | --- | --- |
+| 1 | [Gemini](https://ai.google.dev/gemini-api/docs/pricing) | `gemini-3.1-flash-lite` | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
+| 2 | [Groq](https://console.groq.com/docs/rate-limits) | `openai/gpt-oss-120b` | `GROQ_API_KEY`, optional `GROQ_MODEL` |
+| 3 | [Cerebras](https://inference-docs.cerebras.ai/models/overview) | `gpt-oss-120b` | `CEREBRAS_API_KEY`, optional `CEREBRAS_MODEL` |
 
-The SQLite database file (`iv_moha_2FK.db`) and required tables are created automatically when `main.py` starts.
+Use free-only projects and verify limits with each provider. An API key can be attached to a paid plan. The app cannot verify billing status. Use fictional, non-sensitive samples for free-tier testing. [Google’s unpaid service terms](https://ai.google.dev/gemini-api/terms) prohibit submitting personal, confidential or sensitive information.
+
+The browser asks for consent on first use in a tab and when the provider selection changes. Shared mode retries in order. Backup skips Gemini. Personal mode sends the tab’s key to Gemini through Flask and never falls back to shared services. The format check runs locally. The first live request tests the actual key. A failed attempt may already have sent the entry and recent context to a provider. Stopping cannot recall that data.
+
+New journal records and saved reflections live in browser storage. Clearing site data can erase them. Anyone with access to that browser profile may see them. The reflection API processes submitted content and personal keys transiently. It writes neither to SQLite nor to server sessions. Existing account records, older history, historical encrypted keys and sign-in sessions remain separate. Check proxy and hosting logs before making any retention claims.
+
+`GET /guest_verification` returns the available providers, remaining uses and a challenge derived from the UTC day and socket address (IPv6 /64). Send the challenge as `X-Guest-Token` with JSON to `POST /analyze`, without cookies. One reservation covers the entire fallback chain. Total provider failure refunds it. A disconnected request can still count. The counter is in memory per process, resets on restart and rolls over at midnight UTC. Devices sharing a public address share the limit. Use a single process with direct client addresses for local testing. Multiple workers and reverse proxies require a shared counter and trusted proxy configuration for consistent enforcement.
+
+Set `Accept: application/x-ndjson` for streaming. Each `start` clears the previous attempt, `preview` updates text and a restricted, locally rendered Mermaid flowchart, and `complete` delivers the validated result. Disable proxy buffering for this endpoint. The default response is JSON.
 
 ### Run
 
@@ -157,11 +158,10 @@ The app will be available at **http://127.0.0.1:5000**.
 
 ## 🧭 Usage Flow
 
-1. Register with email/password or sign in with Google.
-2. Add your personal Gemini API key from the setup page.
-3. Open the chat page and submit a diary entry with sleep, energy, appetite, and physical symptom details.
-4. Review the Arabic AI analysis, risk level, trigger words, advice, and suggested tasks.
-5. Visit history to reopen past sessions or download them as CSV.
+1. Continue as a guest or sign in.
+2. Choose shared access or add a personal Gemini key.
+3. Request a reflection in chat or the Writing Studio using a non-sensitive example.
+4. Review the streamed text and optional diagram. Reopen saved entries in the same browser profile.
 
 ---
 
@@ -172,11 +172,11 @@ The app will be available at **http://127.0.0.1:5000**.
 | `/`                 | Landing page                                 |
 | `/register`         | Create a user account                        |
 | `/login`            | Email/password or Google login               |
-| `/setup-api-key`    | Save the user's Gemini API key               |
+| `/setup-api-key`    | Set a Gemini key for this tab               |
 | `/n/chat`           | Start a new analysis session                 |
 | `/p/chat?chpaV1=...` | Reopen a previous analysis session           |
 | `/history`          | View saved analysis history                  |
-| `/download_history` | Export history as CSV                        |
+| `/download_history` | Export legacy account history as CSV                        |
 | `/dashboard`        | User settings and profile management         |
 | `/admin-login`      | Admin login page                             |
 | `/admin-dashboard`  | Admin metrics overview                       |
@@ -188,11 +188,11 @@ The app will be available at **http://127.0.0.1:5000**.
 
 ```mermaid
 flowchart LR
-    A[User writes diary entry] --> B[Adds clinical metadata]
-    B --> C[Gemini 2.5 Flash analyzes text]
+    A[User writes diary entry] --> B[Adds check-in details]
+    B --> C[Stream from the first available authorized provider]
     C --> D[Structured JSON response via Pydantic]
     D --> E[Scores & risk level displayed]
-    D --> F[Personalized advice in Arabic]
+    D --> F[Reflection and Mermaid diagram]
     D --> G[Actionable tasks generated]
     D --> H{Doctor needed?}
     H -->|Yes| I[Doctor recommendation shown]
@@ -203,8 +203,7 @@ flowchart LR
 
 ## 🧪 Development Notes
 
-- The app runs with `debug=True` when started directly through `python main.py`; disable debug mode in production.
-- User Gemini API keys are encrypted before being stored in SQLite.
+- Run `python -B -m unittest discover -s tests` for the API tests. From `frontend`, run `npm run build:static` then `node tests/analysis-stream.mjs` for the isolated browser test with simulated provider streams.
 - The app currently uses filesystem-backed Flask sessions in `flask_session/`.
 - Admin credentials are defined in `main.py`; change them before deploying outside a local/demo environment.
 - Do not commit `.env`, local database files, virtual environments, or generated session files.

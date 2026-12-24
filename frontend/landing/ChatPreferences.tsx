@@ -1,16 +1,16 @@
+import { connected, savePersonalKey } from "./localAI";
 import { useState } from "react";
 import {
   ArrowUpRight,
   Eye,
   EyeOff,
-  LoaderCircle,
   MessageCircle,
   Sparkles,
   Zap,
 } from "lucide-react";
 import { Gemini } from "./Gemini";
 import { usePage } from "./model";
-import { testKey, type Change, type Options } from "./preferences";
+import { hasGeminiKeyFormat, type Change, type Options } from "./preferences";
 import "./preferences.css";
 
 type Common = { prefs: Options; change: Change };
@@ -21,32 +21,34 @@ export function Providers({ prefs, change }: Common) {
     [
       "shared",
       Gemini,
-      t("سيرفر Gemini العام", "PsychoAI Shared Gemini Pool"),
+      connected
+        ? t("رصيد الضيف", "Guest access")
+        : t("سيرفر Gemini العام", "PsychoAI Shared Gemini Pool"),
       t(
-        "نعتمد على ثلاثة مفاتيح مشتركة ضمن حدّ 10 استخدامات يوميًا.",
-        "Powered by our three shared keys. Counts toward your 10/day limit.",
+        "حتى ١٠ استخدامات يوميًا مشتركة على الشبكة نفسها.",
+        "Up to 10 uses per day, shared on this network.",
       ),
-      t("متاح (ضغط متوسط)", "Available (Moderate load)"),
+      t("مشترك", "Shared"),
     ],
     [
       "backup",
       Zap,
       t("الذكاء الاصطناعي المجاني البديل", "PsychoAI Free Backup AI"),
       t(
-        "نموذج خفيف عند انشغال Gemini ضمن حدّ 10 استخدامات يوميًا.",
-        "A lightweight fallback when Gemini is busy. Shares the 10/day limit.",
+        "تخطّ Gemini واستخدم الخدمات البديلة ضمن نفس الرصيد اليومي.",
+        "Skip Gemini and use the backup providers. Shares the 10/day limit.",
       ),
-      t("سريع", "Fast"),
+      t("بديل", "Backup"),
     ],
     [
       "personal",
       Gemini,
       t("مفتاحك الشخصي", "Personal Gemini API Key"),
       t(
-        "اتصال مباشر دون انتظار أو حدّ يومي من PsychoAI.",
-        "Connect directly with your own key. Skip the queue and PsychoAI’s daily limit.",
+        "يخضع مفتاحك لحدود Gemini فقط.",
+        "Use your own Gemini quota without spending guest uses.",
       ),
-      t("بلا حدود", "Unlimited"),
+      t("شخصي", "Personal"),
     ],
   ] as const;
   return (
@@ -101,17 +103,19 @@ function KeyDrawer({ prefs, change }: Common) {
   const { t } = usePage();
   const [key, input] = useState("");
   const [visible, reveal] = useState(false);
-  const [test, set] = useState<"idle" | "pending" | "valid" | "invalid">(
-    "idle",
-  );
-  const pending = test === "pending";
+  const [test, set] = useState<"idle" | "valid" | "invalid">("idle");
   return (
     <div className="key-drawer">
       <small>
-        {t(
-          "استخدم مفتاحًا وهميًا فقط. نتحقق من الصيغة دون إرسال المفتاح أو تخزينه.",
-          "Use a dummy key. We check the format locally without sending or storing the key.",
-        )}{" "}
+        {connected
+          ? t(
+              "نَفحص الصيغة هنا فقط. يُحفظ المفتاح في هذه التبويبة ويمرّ عبر الخادم إلى Gemini عند طلب الرد.",
+              "This checks the format only. Your key stays in this tab and passes through our server to Gemini when you request a reply.",
+            )
+          : t(
+              "استخدم مفتاحًا وهميًا فقط. نتحقق من الصيغة دون إرسال المفتاح أو تخزينه.",
+              "Use a dummy key. We check the format locally without sending or storing the key.",
+            )}{" "}
         {!prefs.keySaved &&
           t(
             "يظل السيرفر العام نشطًا حتى الحفظ.",
@@ -126,9 +130,8 @@ function KeyDrawer({ prefs, change }: Common) {
             autoComplete="off"
             spellCheck={false}
             type={visible ? "text" : "password"}
-            placeholder={prefs.keySaved ? "••••••••••••" : "AIzaSy..."}
+            placeholder={prefs.keySaved ? "••••••••••••" : "AQ.… / AIza…"}
             value={key}
-            disabled={pending}
             onChange={(e) => {
               input(e.target.value.trim());
               set("idle");
@@ -144,31 +147,32 @@ function KeyDrawer({ prefs, change }: Common) {
           </button>
         </div>
         <button
-          disabled={pending || !key}
-          onClick={async () => {
-            set("pending");
-            set((await testKey(key)) ? "valid" : "invalid");
-          }}
+          disabled={!key}
+          onClick={() => set(hasGeminiKeyFormat(key) ? "valid" : "invalid")}
         >
-          {pending && <LoaderCircle className="testing" />}
-          {t("اختبار المفتاح", "Test Key")}
+          {t("فحص الصيغة", "Check format")}
         </button>
       </div>
       <div role="status">
         {test === "invalid" ? (
           <span className="pref-tag invalid">
-            {t("صيغة غير صحيحة", "Invalid format")}
+            {t(
+              "الصق مفتاح Gemini كاملًا دون مسافات",
+              "Paste the full Gemini key without spaces",
+            )}
           </span>
         ) : test === "valid" ? (
           <span className="pref-tag shared">
-            {t("صيغة صحيحة", "Valid format")}
+            {t("الصيغة صحيحة", "Format looks valid")}
           </span>
         ) : (
           prefs.keySaved &&
-          t(
-            "حُفظ اختيارك فقط دون المفتاح.",
-            "Preference saved. The key was not stored.",
-          )
+          (connected
+            ? t("محفوظ في هذه العلامة فقط", "Saved in this tab only")
+            : t(
+                "حُفظ اختيارك فقط دون المفتاح.",
+                "Preference saved. The key was not stored.",
+              ))
         )}
       </div>
       <div className="pref-row">
@@ -176,6 +180,7 @@ function KeyDrawer({ prefs, change }: Common) {
           className="primary"
           disabled={test !== "valid"}
           onClick={() => {
+            if (connected) savePersonalKey(key);
             change({ keySaved: true });
             input("");
             reveal(false);
@@ -185,8 +190,10 @@ function KeyDrawer({ prefs, change }: Common) {
           {t("حفظ المفتاح", "Save Key")}
         </button>
         <button
-          disabled={pending}
-          onClick={() => change({ provider: "shared", keySaved: false })}
+          onClick={() => {
+            if (connected) savePersonalKey("");
+            change({ provider: "shared", keySaved: false });
+          }}
         >
           {t("إزالة", "Remove")}
         </button>

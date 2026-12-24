@@ -73,8 +73,8 @@ export function Information({
         [
           t("كيف أحفظ محادثة؟", "How do I keep a conversation?"),
           t(
-            "اختر «حفظ في يومياتي» بعد الرد. ستجد كلامك في التدوينة والمحادثة النصية في سجلها. لا يتاح الحفظ في المحادثة المؤقتة.",
-            "Choose Save to My Journal after a reply. Your words become the entry, with the text conversation available in the reader. Temporary chats have no save option.",
+            "تُحفظ المحادثات النصية العادية في هذا المتصفح. افتح «المحادثات» لمتابعتها، أو اختر «حفظ في يومياتي» لإنشاء تدوينة مستقلة. لا تُحفظ المحادثات المؤقتة.",
+            "Regular text chats are saved in this browser. Reopen one from Conversations to continue, or choose Save to My Journal to keep a separate journal copy. Temporary chats are excluded.",
           ),
           "/new-entry",
           t("ابدأ محادثة", "Start a chat"),
@@ -129,8 +129,8 @@ export function Information({
       MessagesSquare,
       t("حدود التحليل", "What the reflections mean"),
       t(
-        "الردود أمثلة محلية، والمخطط الأسبوعي يعرض بيانات تجريبية. لا تمثل هذه الأمثلة تقييمًا لصحتك النفسية.",
-        "Replies are local examples and the weekly chart shows sample data. Neither is an assessment of your mental health.",
+        "يعرض المخطط الأسبوعي متوسطات التحليلات المحفوظة لكل يوم. هذه المؤشرات ليست تشخيصًا.",
+        "The weekly chart shows daily averages from saved reflections. These scores are not a diagnosis.",
       ),
     ],
     [

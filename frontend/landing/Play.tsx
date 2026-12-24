@@ -275,14 +275,14 @@ export function Play({
             ? t("جرّب الكتابة", "Try writing")
             : t("اكتب عن شعورك", "Write about it")}
         </a>
-        <a dir={dir} href="#sample">
-          {t("كيف يعمل؟", "How it works")}
+        <a dir={dir} href={document.documentElement.dataset.service==="flask"?"/guest":"/dashboard"}>
+          {t("الدخول كضيف", "Continue as guest")}
         </a>
       </div>
       <small dir={dir}>
         {t(
-          "جرّب بلا حساب. مسوّدتك تبقى في هذه الصفحة.",
-          "No account needed. Your draft stays on this page.",
+          "١٠ استخدامات مجانية يوميًا للضيف أو استخدم مفتاحك.",
+          "10 free guest uses a day, or use your own key.",
         )}
       </small>
       <svg

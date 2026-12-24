@@ -174,13 +174,13 @@ export function Privacy({ t, copy = t, playful }: Copy & { playful: boolean }) {
       Send,
       copy("تحليل عند الطلب فقط", "Analysis on request"),
       copy(
-        "لا يُرسل أي نص إلى Gemini إلا عندما تطلب التحليل بنفسك. عندها تُرسل تدوينتك وتفاصيل يومك.",
-        "Only when you request analysis does PsychoAI send your entry and check-in details to Gemini.",
+        "عند طلب رد يمرّ النص والسياق عبر الخادم إلى مزوّد الذكاء الاصطناعي. تجنّب التفاصيل الحسّاسة.",
+        "For live replies, your text and context pass through the server to the AI provider. Leave out sensitive details.",
       ),
     ],
     [
       BookLock,
-      copy("محفوظة في حسابك", "Saved in your account"),
+      copy("محفوظة في متصفحك", "Saved in your browser"),
       copy(
         "تدويناتك ونتائجك تبقى في سجلّك الخاص. مسوّدة التجربة لا تُضاف إليه.",
         "Your entries and reflections stay in your journal history. The practice draft stays out of it.",
@@ -190,8 +190,8 @@ export function Privacy({ t, copy = t, playful }: Copy & { playful: boolean }) {
       FileDown,
       copy("تحكّم كامل وحذف فوري", "Export or delete"),
       copy(
-        "يمكنك تصدير بياناتك بصيغة CSV أو حذف حسابك وسجلّك بالكامل من الإعدادات في أي وقت.",
-        "Download a CSV from History or delete your account and journal together in Settings at any time.",
+        "صدّر يومياتك قبل مسح بيانات المتصفح. احتفظ بالنسخة في مكان خاص.",
+        "Export your journal before clearing browser data. Keep the downloaded file private.",
       ),
     ],
   ] as const;

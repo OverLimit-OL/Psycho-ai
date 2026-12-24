@@ -12,6 +12,8 @@
     &
       :is(
         .daybook,
+        .journal-shortcuts,
+        .guest-access,
         .journal-panels > div,
         .mood-week,
         .chat-top,

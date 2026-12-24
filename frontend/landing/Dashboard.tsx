@@ -1,4 +1,7 @@
-import { Binding } from "./DeskDetails";
+import { Onboarding } from "./Onboarding";
+import { GuestAccess } from "./GuestAccess";
+import { localEntries, entryLink } from "./localHistory";
+import { Binding, useJournalTools } from "./DeskDetails";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -33,45 +36,8 @@ import "./dashboard.css";
 import { useJournalRows } from "./useJournalRows";
 import { entryTitle, moods } from "./studio/pages";
 
-export function sampleEntries(t: Translator, today: string): Entry[] {
-  const notes = [
-    t(
-      "مشيت مع صديقي بعد العمل ونسيت الوقت ونحن نتحدث.",
-      "I lost track of time talking with a friend on our walk after work.",
-    ),
-    t(
-      "أنهيت فصلًا من كتابي قبل النوم وتركت هاتفي بعيدًا.",
-      "I put my phone away and finished a chapter before bed.",
-    ),
-    t(
-      "خرجت من الاجتماع وأنا أفكر في كلامي. اتصلت بأخي في الطريق.",
-      "I kept replaying the meeting. I called my brother on the way home.",
-    ),
-    t(
-      "تدرّبت على العرض أكثر من مرة هذا الصباح.",
-      "I rehearsed my talk several times this morning.",
-    ),
-    t(
-      "قضيت فترة الظهيرة في ترتيب مكتبي.",
-      "I spent the afternoon tidying my desk.",
-    ),
-    t(
-      "كان يومًا مزدحمًا، لكنني وجدت وقتًا للقراءة.",
-      "It was a busy day, but I made time to read.",
-    ),
-  ];
-  return [0, 1, 2, 3, 5, 6].map((days, i) => ({
-    date: dateKey(shiftDay(new Date(today + "T12:00:00"), -days)),
-    text: notes[i],
-    token: "sample-" + i,
-    risk_level: "",
-    stress: [2, 3, 5, 7, 4, 6][i],
-    anxiety: [1, 2, 4, 6, 3, 5][i],
-    depression: [1, 2, 2, 3, 3, 2][i],
-  }));
-}
-function useEntries(today: string) {
-  const { data, t } = usePage();
+function useEntries(rows: ReturnType<typeof useJournalRows>) {
+  const { data } = usePage();
   const preview = data.props.staticPreview;
   const [entries, setEntries] = useState<Entry[] | null>();
   const [attempt, retry] = useState(0);
@@ -94,7 +60,9 @@ function useEntries(today: string) {
       );
       if (payload?.view !== "history" || !Array.isArray(payload.props.entries))
         throw Error();
-      if (!controller.signal.aborted) setEntries(payload.props.entries);
+      const local = await localEntries(data.email).catch(() => []);
+      if (!controller.signal.aborted)
+        setEntries([...local, ...payload.props.entries]);
     }
     read().catch(() => {
       if (!controller.signal.aborted) setEntries(null);
@@ -102,7 +70,11 @@ function useEntries(today: string) {
     return () => controller.abort();
   }, [attempt, preview]);
   return {
-    entries: preview ? sampleEntries(t, today) : entries,
+    entries: preview ? rows?.flatMap((page) =>
+      page.reflection
+        ? [{ ...page.reflection, date: dateKey(new Date(page.updated)), text: page.text, token: page.id }]
+        : [],
+    ) ?? [] : entries,
     retry: () => retry((x) => x + 1),
   };
 }
@@ -319,7 +291,9 @@ function CheckIn({ period }: { period: DayPeriod }) {
         <h1>
           {greeting}
           <bdi>
-            {data.name.trim().split(/\s+/)[0]}
+            {data.props.staticPreview && data.name === "Guest"
+              ? t("ضيف", "Guest")
+              : data.name.trim().split(/\s+/)[0]}
 
             <svg
               className="name-stroke"
@@ -420,20 +394,14 @@ function EntryMood({ entry, marks }: { entry: Entry; marks: Set<string> }) {
   );
 }
 
-function Recent({ entries, marks }: { entries: Entry[]; marks: Set<string> }) {
+function Recent({ entries, marks, local }: { entries: Entry[]; marks: Set<string>; local: ReturnType<typeof useJournalRows> }) {
   const { lang, t, data } = usePage();
-  const local = useJournalRows();
-  const samples = data.props.staticPreview && local?.length === 0;
   return (
     <section className="recent-pages">
       <div className="panel-line">
-        <h2>
-          {samples
-            ? t("تدوينات تجريبية", "Sample entries")
-            : t("آخر التدوينات", "Recent entries")}
-        </h2>
-        <a href={samples ? "/history?samples=1" : "/history"}>
-          {samples ? t("كل الأمثلة", "All samples") : t("عرض الكل", "View all")}
+        <h2>{t("آخر التدوينات", "Recent entries")}</h2>
+        <a href="/history">
+          {t("عرض الكل", "View all")}
           {lang === "ar" ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
         </a>
       </div>
@@ -459,7 +427,7 @@ function Recent({ entries, marks }: { entries: Entry[]; marks: Set<string> }) {
             <ChevronRight size={18} />
           </a>
         ))
-      ) : data.props.staticPreview && !samples ? (
+      ) : data.props.staticPreview && !local ? (
         <p role="status">
           {local === null
             ? t("تعذّر فتح اليوميات.", "Couldn’t open this journal.")
@@ -480,11 +448,7 @@ function Recent({ entries, marks }: { entries: Entry[]; marks: Set<string> }) {
         </div>
       ) : (
         entries.slice(0, 3).map((e) => (
-          <a
-            key={e.token}
-            className="page-row"
-            href={"/p/chat?chpaV1=" + encodeURIComponent(e.token)}
-          >
+          <a key={e.token} className="page-row" href={entryLink(e.token)}>
             <time dateTime={e.date}>
               {new Date(e.date + "T12:00:00").toLocaleDateString(
                 lang === "ar" ? "ar-EG" : "en",
@@ -588,7 +552,7 @@ function RangePicker({ week }: { week: Week }) {
   );
 }
 function WeekView({ entries, week }: { entries: Entry[]; week: Week }) {
-  const { t, lang, data } = usePage();
+  const { t, lang } = usePage();
   const [metric, setMetric] = useState(0);
   const labels = metricLabels(t);
   const current = dateKey(week.days[6]) === week.today;
@@ -659,26 +623,27 @@ function WeekView({ entries, week }: { entries: Entry[]; week: Week }) {
         ))}
       </div>
       <small>
-        {data.props.staticPreview && t("بيانات تجريبية. ", "Sample data. ")}
         {days.some((day) => day.mean !== null)
           ? t(
-              "متوسط التحليل اليومي من 10. الشرطة تعني عدم وجود تدوينة.",
-              "Daily analysis averages out of 10. A dash means no entry.",
+              "متوسط التحليل اليومي من 10. الشرطة تعني عدم وجود تحليل.",
+              "Daily analysis averages out of 10. A dash means no reflection.",
             )
-          : t("لا توجد تدوينات في هذه الفترة.", "No entries in this period.")}
+          : t("لا توجد تحليلات في هذه الفترة.", "No reflections in this period.")}
       </small>
     </section>
   );
 }
 
 export function Dashboard() {
+  const tools = useJournalTools();
+  const local = useJournalRows();
   const { t, lang } = usePage();
 
   const [now, setNow] = useState(() => new Date());
 
   const log = useMarks();
   const today = dateKey(now);
-  const { entries, retry } = useEntries(today);
+  const { entries, retry } = useEntries(local);
   const period = dayPeriod(now.getHours());
   const [end, setEnd] = useState("");
   const last = end && end < today ? new Date(end + "T12:00:00") : now;
@@ -708,7 +673,32 @@ export function Dashboard() {
   const dir = lang === "ar" ? "rtl" : "ltr";
   return (
     <main className="dashboard" dir="ltr">
+      <Onboarding empty={(tools.length ? local : entries)?.length === 0} period={period} />
       <CheckIn period={period} />
+      {tools.length > 0 && (
+        <nav
+          className="journal-shortcuts"
+          aria-label={t("أدوات اليوميات", "Journal tools")}
+        >
+          {tools.map(({ href, label, description, icon: Icon }) => (
+            <a key={href} href={href} dir={dir}>
+              <span>
+                <Icon size={21} />
+              </span>
+              <div>
+                {label}
+                <small>{description}</small>
+              </div>
+              {lang === "ar" ? (
+                <ChevronLeft size={17} />
+              ) : (
+                <ChevronRight size={17} />
+              )}
+            </a>
+          ))}
+        </nav>
+      )}
+      {tools.length > 0 && <GuestAccess />}
       <div className="journal-panels">
         {entries === undefined ? (
           <div className="reading-status" role="status">
@@ -722,7 +712,7 @@ export function Dashboard() {
         ) : (
           <>
             <div dir={dir}>
-              <Recent entries={visible ?? []} marks={log.marks} />
+              <Recent local={local} entries={visible ?? []} marks={log.marks} />
             </div>
             <div dir={dir}>
               <WeekView entries={visible ?? []} week={week} />

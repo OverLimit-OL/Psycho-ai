@@ -1,0 +1,307 @@
+.tour-ring {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  border-radius: 20px;
+  border: 2px solid var(--lilac);
+  box-shadow:
+    0 0 0 2px #51498e85,
+    0 0 0 150vmax #15133446;
+}
+#top.play .tour-card {
+  z-index: 101;
+  position: fixed;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 80dvh;
+  overflow: auto;
+  outline: none;
+  padding: 15px 18px 14px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 24px;
+  box-shadow: 0 12px 44px #17143835;
+  font: 500 15px/1.55 var(--round);
+  text-align: start;
+  & :is(.tour-head, .tour-buttons, a, button, .tour-track) {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  & .friend {
+    width: 51px;
+    flex: none;
+  }
+  & h2 {
+    margin: 0;
+    font: 700 19px/1.35 var(--round);
+    letter-spacing: normal;
+  }
+  & small {
+    font: 550 13px/1.4 var(--round);
+    color: var(--text-secondary);
+  }
+  & p {
+    margin: 10px 0 13px;
+    font: inherit;
+    color: var(--text-primary);
+    text-align: start;
+  }
+  & :is(a, button) {
+    font: 600 14px/1.45 var(--round);
+    color: inherit;
+    background: none;
+    border: none;
+    border-radius: 24px;
+    padding: 8px 10px;
+    min-height: 38px;
+    cursor: pointer;
+    text-decoration: none;
+    justify-content: center;
+  }
+  & :is(a, button):hover {
+    background: var(--faint);
+  }
+  & .tour-head .tour-picker {
+    margin-inline-start: auto;
+    align-self: start;
+  }
+  & .tour-buttons {
+    justify-content: space-between;
+  }
+  & .tour-next {
+    background: var(--lilac);
+    color: var(--ink);
+    padding-inline: 15px;
+  }
+  & .tour-next:hover {
+    background: var(--lilac);
+    box-shadow: 0 2px var(--accent);
+  }
+  & .tour-track {
+    gap: 4px;
+    margin-top: 14px;
+  }
+  & i {
+    flex: 1;
+    height: 4px;
+    border-radius: 6px;
+    background: var(--border-subtle);
+  }
+  & i[data-filled="true"] {
+    background: var(--lilac);
+  }
+  @media (max-width: 390px), (max-height: 610px) {
+    padding: 12px 14px;
+    font-size: 14px;
+    & .friend {
+      width: 40px;
+    }
+    & h2 {
+      font-size: 17px;
+    }
+    & p {
+      margin: 7px 0 9px;
+    }
+    & .tour-track {
+      margin-top: 10px;
+    }
+  }
+}
+
+#top.play:has(.tour-card) .first-steps {
+  display: none;
+}
+@media (max-height: 760px) and (max-width: 1100px) {
+  #top.play:has(.tour-card[data-stop="calendar"]) .journal-overview .month-day {
+    min-height: clamp(38px, calc((100dvh - 336px) / 6), 56px);
+  }
+}
+#top.play .tour-card {
+  & .tour-head {
+    gap: 4px;
+  }
+  & .tour-head button {
+    padding: 6px;
+    align-self: start;
+    min-width: 32px;
+  }
+  & .tour-buttons {
+    gap: 3px;
+  }
+  & .tour-buttons :is(a, button) {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  & .tour-play,
+  & .tour-shuffle {
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  & .tour-shuffle {
+    margin: -8px auto 6px;
+    background: var(--faint);
+    min-height: 32px;
+  }
+  & .tour-friend {
+    position: relative;
+    flex: none;
+    margin-inline-end: 4px;
+  }
+  & .tour-friend > svg:last-child:not(.friend) {
+    position: absolute;
+    bottom: 0;
+    inset-inline-end: -2px;
+    color: #173d30;
+    background: #99debe;
+    border-radius: 50%;
+    padding: 2px;
+    stroke-width: 3px;
+  }
+  & .tour-map {
+    display: grid;
+    gap: 3px;
+    margin-top: 12px;
+  }
+  & .tour-map :is(a, button) {
+    justify-content: flex-start;
+    gap: 10px;
+    border-radius: 14px;
+    padding: 6px 10px;
+  }
+  & .tour-map span {
+    background: var(--faint);
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 25px;
+  }
+  & .tour-map [aria-current] {
+    background: var(--lilac);
+    color: var(--ink);
+  }
+  & .tour-map [aria-current] span {
+    background: var(--ink);
+    color: white;
+  }
+  & .tour-map svg {
+    margin-inline-start: auto;
+  }
+  &[data-map="true"] {
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%);
+  }
+  &[data-playing="true"] .tour-play {
+    background: var(--faint);
+    color: var(--text-primary);
+  }
+  &[data-playing="true"] i[data-now="true"] {
+    background: var(--border-subtle);
+    overflow: hidden;
+  }
+  &[data-playing="true"] i[data-now="true"]::before {
+    display: block;
+    content: "";
+    height: 100%;
+    background: var(--accent);
+    animation: tour-progress 9s linear forwards;
+  }
+  @media (max-width: 375px) {
+    & .tour-buttons :is(a, button) {
+      font-size: 13px;
+      padding-inline: 5px;
+    }
+    & h2 {
+      font-size: 16px;
+    }
+  }
+}
+.tour-ring[data-done="true"] {
+  border-color: #99debe;
+}
+@keyframes tour-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes tour-hop {
+  0% {
+    transform: translateY(4px) rotate(-6deg);
+  }
+  45% {
+    transform: translateY(-4px) rotate(6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-friend {
+    animation: tour-hop 0.45s ease-out;
+  }
+  .tour-ring {
+    transition: border-color 0.25s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #top.play .tour-card[data-playing="true"] i[data-now="true"]::before {
+    animation-timing-function: steps(3);
+  }
+}
+#top.play .tour-card .tour-destinations {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 12px;
+  & a {
+    display: grid;
+    grid-template-columns: 18px auto 1fr;
+    justify-content: start;
+    text-align: start;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 6px 8px;
+    background: var(--faint);
+    min-height: 37px;
+  }
+  & a:hover,
+  & a:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--lilac);
+  }
+  & span {
+    font-size: 13px;
+    font-weight: 500;
+    text-align: end;
+    color: var(--text-secondary);
+  }
+  @media (max-width: 375px), (max-height: 620px) {
+    & a {
+      padding: 4px 6px;
+      min-height: 34px;
+      font-size: 13px;
+    }
+    & span {
+      font-size: 12px;
+    }
+  }
+}
+#top.play .tour-card[data-stop="navigation"] {
+  width: min(410px, calc(100vw - 24px));
+}
+#top.play .tour-card .tour-track {
+  gap: 3px;
+}
+
+#top.play:has(header #desk-options) :is(.tour-ring, .tour-card) {
+  visibility: hidden;
+}
+@media (max-height: 650px) {
+  #top.play:has(.tour-card[data-stop="week"]) .week-view .bar-well {
+    height: 35px;
+  }
+}

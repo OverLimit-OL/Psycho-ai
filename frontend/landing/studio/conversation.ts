@@ -2,7 +2,6 @@ import type { Exchange, Options } from "../preferences";
 import type { Translator } from "../model";
 
 export type ConversationRequest = {
-  entryId: string;
   text: string;
   mood?: number;
   provider: Options["provider"];
@@ -11,7 +10,6 @@ export type ConversationRequest = {
   history: Exchange[];
   message: string;
 };
-// Replace this adapter with the conversation endpoint when available.
 // Never infer emotions from journal content in the local preview.
 export async function reply(request: ConversationRequest, signal: AbortSignal) {
   await new Promise<void>((resolve, reject) => {

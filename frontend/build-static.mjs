@@ -52,6 +52,9 @@ const workspace = [
   "history",
   "calendar",
   "insights",
+  "reports",
+  "memories",
+  "templates",
   "p/chat",
 ];
 for (const path of [
@@ -65,8 +68,8 @@ for (const path of [
   const data = {
     view: path === "p/chat" ? "reader" : path === "history" ? "archive" : path,
     csrf: "",
-    name: workspace.includes(path) ? "Nour Ahmed" : "",
-    email: path === "settings" ? "nour@example.com" : "",
+    name: workspace.includes(path) ? "Guest" : "",
+    email: "",
     messages: [],
     props: { staticPreview: true },
   };

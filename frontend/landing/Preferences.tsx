@@ -1,3 +1,5 @@
+import { clearThreads } from "./chatHistory";
+import { connected } from "./localAI";
 import { Providers, Chat } from "./ChatPreferences";
 import { useLayoutEffect, useState, useRef, useEffect } from "react";
 import {
@@ -85,6 +87,18 @@ export default function Preferences(props: Props) {
   const dir = lang === "ar" ? "rtl" : "ltr";
   const paths = ["?section=ai", "?section=chat", "?section=account"];
   const tab = Math.max(0, paths.indexOf(props.section));
+  useEffect(() => {
+    if (!new URLSearchParams(props.section).has("key")) return;
+    props.change({ provider: "personal" });
+    const id = requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        ".pref-stack .secret input",
+      );
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [props.section]);
   const sections = [
     t("محرك الذكاء الاصطناعي", "AI & API Keys"),
     t("المحادثة والتحليل", "Reflection & Chat"),
@@ -152,7 +166,9 @@ function Engine({ prefs, change }: Common) {
             <div style={{ width: prefs.left * 10 + "%" }} />
           </div>
           <small>
-            {t("يتجدد يوميًا الساعة 12:00 ص", "Resets daily at 00:00")}
+            {connected
+              ? t("يتجدد عند منتصف الليل بتوقيت UTC", "Resets at midnight UTC")
+              : t("يتجدد يوميًا الساعة 12:00 ص", "Resets daily at 00:00")}
           </small>
           <div className="pref-art">
             <Friend i={prefs.left > 0 ? 3 : 2} />
@@ -407,7 +423,7 @@ function Account({
         <div className="pref-row">
           {t("البريد التجريبي", "Demo email")}
           <span className="pref-tag" dir="ltr">
-            {data.email || "nour@example.com"}
+            {data.email || t("ملف محلي", "Local profile")}
           </span>
         </div>
         <button aria-expanded={password} onClick={() => toggle(!password)}>
@@ -654,7 +670,7 @@ function Confirmation({
           onClick={async () => {
             wait(true);
             try {
-              if (entries) await clearPages();
+              if (entries) await Promise.all([clearPages(), clearThreads()]);
               done();
             } catch {
               wait(false);

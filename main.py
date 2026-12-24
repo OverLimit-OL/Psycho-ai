@@ -1,19 +1,16 @@
 from flask import Flask, render_template, redirect, request, url_for, session, make_response, jsonify, flash
-from markupsafe import escape
 from flask_session import Session
 from datetime import datetime, timedelta, date
-import sqlite3, os, secrets, uuid, re, csv, io
+import sqlite3, os, uuid, re, csv, io
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
-from base_ai.psycho import PsychoAnalyzer
+from base_ai.service import service
 from flask_wtf import CSRFProtect
 from google.oauth2 import id_token
 from google.auth.transport import requests
-from cryptography.fernet import Fernet
+import logging
 
-import json
 
-from guest_collector import GuestCollector
 
 load_dotenv()
 
@@ -57,10 +54,12 @@ app.config["SESSION_TYPE"] = "filesystem"
 app.config['SECRET_KEY'] = str(uuid.uuid4())
 Session(app)
 csrf = CSRFProtect(app)
+# The reflection API uses its own non-cookie challenge header.
+csrf.exempt(service)
+app.register_blueprint(service)
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
-FERNET_KEY = os.getenv("FERNET_KEY")
-cipher = Fernet(FERNET_KEY.encode())
+
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -80,25 +79,19 @@ def chat(x):
         if request.method == 'POST':
             return redirect(url_for('dashboard'))
         
-        db.execute('SELECT full_name, email, state, sec_key FROM users WHERE id = ?', (id,))
-        row = db.fetchone()
-        has_api_key = bool(row[3])
-
-        if not has_api_key:
-            return redirect('/setup-api-key')
-
+        row = conn.execute('SELECT full_name, email, state FROM users WHERE id = ?', (id,)).fetchone()
         if x == 'n':
             return render_template('chat.html', name=row[0], email=row[1], state=row[2])
         elif x == 'p':
             cht_rr_tk = request.args.get('chpaV1')
             db.execute('SELECT * FROM history WHERE cht_rr_tk = ?', (cht_rr_tk,))
             data = db.fetchone()
-            if id == data['user_id']:
+            if data and id == data['user_id']:
                 return render_template('chat.html', name=row[0], email=row[1], state=row[2], data=data)
             else:
                 return render_template('chat.html', name=row[0], email=row[1], state=row[2], error=f"Unable to load conversation {cht_rr_tk}")
     else:
-        return redirect('/login')
+        return guest_workspace('reader' if x=='p' else 'write')
 
 @app.route('/dashboard')
 @app.route('/settings')
@@ -109,7 +102,7 @@ def settings():
         row = db.fetchone()
         return render_template('sittings.html', name=row[0], email=row[1], state=row[2])
     else:
-        return redirect('/login')
+        return guest_workspace()
 
 @app.route('/edit', methods=['GET', 'POST'])
 def edit():
@@ -143,87 +136,39 @@ def edit():
 def history():
     id = session.get('user_id')
     if id:
-        name = db.execute('SELECT full_name FROM users WHERE id = ?', (id,)).fetchone()
+        name = db.execute('SELECT full_name,email FROM users WHERE id = ?', (id,)).fetchone()
         sessions = db.execute('SELECT * FROM history WHERE user_id = ? ORDER BY id DESC', (id,)).fetchall()
-        return render_template('history.html', name=name[0], sessions=sessions)
+        return render_template('history.html', name=name[0],email=name[1], sessions=sessions)
     else:
-        return redirect('/logout')
+        return guest_workspace('archive')
 
-@app.route('/setup-api-key', methods=['GET', 'POST'])
+@app.get('/setup-api-key')
 def setup_api_key():
-    id = session.get('user_id')
-    if not id:
-        return redirect('/login')
-    if request.method == 'GET':
-        return render_template('api_setup.html')
-    else:
-        api_key = request.form.get('api_key', '').strip()
-        if not api_key:
-            flash('الرجاء إدخال مفتاح API', 'error')
-            return redirect('/setup-api-key')
-        if len(api_key) < 10:
-            flash('مفتاح API غير صالح', 'error')
-            return redirect('/setup-api-key')
-        encrypted_key = cipher.encrypt(api_key.encode()).decode()
-        db.execute('UPDATE users SET sec_key = ? WHERE id = ?', (encrypted_key, id))
-        conn.commit()
-        flash('تم حفظ مفتاح API بنجاح!', 'success')
-        return redirect('/n/chat')
+    return (
+        render_template("api_setup.html")
+        if session.get("user_id")
+        else redirect("/settings?section=ai")
+    )
 
-@app.route('/analyze', methods=['POST','GET'])
-def analyze():
-    id = session.get('user_id')
-    if not id:
-        return redirect('/login')
-    sec_key = db.execute('SELECT sec_key FROM users WHERE id = ?', (id,)).fetchone()
-    if not sec_key or not sec_key[0]:
-        return jsonify({'error': 'no_api_key', 'redirect': '/setup-api-key'}), 403
-    decrypted_key = cipher.decrypt(sec_key[0].encode()).decode()
-    analyzer = PsychoAnalyzer(api_key=decrypted_key)
-    data = request.json
-    user_text = data.get('text')
-    sleep_h = data.get('sleep_hours', 7)
-    energy_lvl = data.get('energy_level', 'Medium')
-    appetite = data.get('appetite', 'Normal')
-    symptoms = data.get('symptoms', '')
-    try:
-        if user_text and sleep_h and energy_lvl and appetite:
-            result = analyzer.analyze(
-                f"""
-        Clinical Data:
 
-        - Sleep hours: {sleep_h}
-
-        - Energy level: {energy_lvl} (out of 3)
-
-        - Appetite: {appetite}
-
-        - Physical symptoms they complain of: {', '.join(symptoms) if symptoms else 'None'}
-
-        Diary Text:"{user_text}"
-                """
-            )
-            user_text = escape(user_text)
-            ac_tsk = ''
-            now_date = date.today()
-            now = datetime.now()
-            day = now.strftime("%A")
-            tr_word = ''
-            id = session.get('user_id')
-            for i in result.actionable_tasks:
-                ac_tsk = i+'!%b^&!'+ac_tsk
-            for i in result.trigger_words:
-                tr_word = i+'!%r^&!'+tr_word
-            db.execute("""INSERT INTO history(anxiety, stress, depression, trigger_words, danger, advice, inneed, recommend, tasks, date, user_id, day, usr_req, cht_rr_tk)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", 
-                        (result.anxiety,result.stress,result.depression,tr_word,result.risk_level,result.advice,result.need_doctor,
-                        result.doctor_recommendation,ac_tsk,now_date, id, day, user_text, secrets.token_urlsafe(36)))
-            conn.commit()
-            return jsonify(result.model_dump())
-        return jsonify({'error':'Fill All Data'}), 400
-    except Exception as e:
-        return jsonify({'error':str(e)}),400
-
+@app.get("/guest")
+@app.get("/write")
+@app.get("/new-entry")
+@app.get("/calendar")
+@app.get("/insights")
+@app.get("/templates")
+@app.get("/reports")
+@app.get("/memories")
+def guest_workspace(view=None):
+    view = view or request.path[1:]
+    if view == "guest":
+        view = "dashboard"
+    return render_template(
+        "shell.html",
+        view=view,
+        name="Guest",
+        props=dict(staticPreview=True, liveAI=True),
+    )
 
 
 @app.route('/register', methods=['POST', 'GET'])
@@ -532,28 +477,10 @@ def admin_logout():
     return redirect('/admin-login')
 
 
-@app.route('/guest_verification', methods=['GET'])
-def guest_verification():
-    data = GuestCollector.collect()
-
-    del data['session']
-
-    token = json.dumps(data)
-
-    hashed_token = generate_password_hash(token)
-
-    session['guest_id'] = uuid.uuid4()
-    session['hashed_token'] = hashed_token
-
-    return jsonify({
-        'success': True,
-        'hashed' : hashed_token
-    })
-
-
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template("404.html"), 404
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    app.run(debug=False)

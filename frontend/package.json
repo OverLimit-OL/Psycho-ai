@@ -17,6 +17,8 @@
     "@fontsource-variable/readex-pro": "^5.3.1",
     "@fontsource/amiri": "^5.3.1",
     "@fontsource/averia-serif-libre": "^5.3.1",
+    "@mermaid-js/diagram-flowchart": "13.0.0",
+    "@mermaid-js/mermaid-base": "13.0.0",
     "@tiptap/extension-highlight": "^3.35.3",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-task-item": "^3.35.3",

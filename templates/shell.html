@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-service="flask">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -35,8 +35,8 @@
     {% endif %}
     <div id="root"></div>
     {% if view != "home" %}
-    <script type="application/json" id="view-data">{{ dict(
-      view=view, csrf=csrf_token(), messages=get_flashed_messages(with_categories=true),
+    <script type="application/json" id="view-data" {% if props is defined and props.liveAI %}data-guest{% endif %}>{{ dict(
+      view=view, csrf='' if props is defined and props.liveAI else csrf_token(), messages=get_flashed_messages(with_categories=true),
       name=name|default(''), email=email|default(''), props=props|default({})
     )|tojson }}</script>
     {% endif %}

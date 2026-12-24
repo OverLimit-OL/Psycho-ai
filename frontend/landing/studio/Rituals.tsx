@@ -1,3 +1,6 @@
+import { connected, reflect } from "../localAI";
+import { ReflectionFlow, useChatDiagram } from "../ReflectionFlow";
+import type { Preview } from "../reflectStream";
 import { useState, useRef, useEffect } from "react";
 import { engine, spend, usePreferences } from "../preferences";
 import { reply } from "./conversation";
@@ -106,6 +109,8 @@ export function InsightPanel({
 }) {
   const { t, lang } = usePage();
   const [prefs] = usePreferences();
+  const [live, preview] = useState<Preview>();
+  const [generating, generate] = useState(false);
   const [ready, show] = useState(false);
   const [draft, edit] = useState("");
   const [pending, send] = useState("");
@@ -115,6 +120,7 @@ export function InsightPanel({
   const unlimited = engine(prefs) === "personal";
   const empty = !unlimited && prefs.left === 0;
   const turns = page.conversation ?? [];
+  const diagram = useChatDiagram(turns, pending ? live?.mermaid : undefined);
   const canChat = ready && prefs.continuous;
   async function submit() {
     const message = draft.trim();
@@ -125,26 +131,33 @@ export function InsightPanel({
     edit("");
     fail(false);
     try {
-      const assistant = await reply(
-        {
-          entryId: page.id,
-          text: page.text,
-          mood: page.mood,
-          history: turns,
-          message,
-          provider: engine(prefs),
-          tone: prefs.tone,
-          locale: lang,
-        },
-        controller.signal,
-      );
+      const payload = {
+        text: page.text,
+        mood: page.mood,
+        history: turns,
+        message,
+        provider: engine(prefs),
+        tone: prefs.tone,
+        locale: lang,
+      };
+      const result = connected
+        ? await reflect(payload, controller.signal, preview)
+        : undefined;
+      const assistant =
+        result?.advice ?? (await reply(payload, controller.signal));
       if (!controller.signal.aborted && spend())
-        patch({ conversation: [...turns, { user: message, assistant }] });
+        patch({
+          conversation: [
+            ...turns,
+            { user: message, assistant, mermaid: result?.mermaid || undefined },
+          ],
+        });
       else edit(message);
     } catch {
       edit(message);
       if (!controller.signal.aborted) fail(true);
     } finally {
+      preview(undefined);
       send("");
       request.current = null;
     }
@@ -153,8 +166,38 @@ export function InsightPanel({
     const el = scroll.current;
     if (!canChat || !el) return;
     if (turns.length || pending || error) el.scrollTop = el.scrollHeight;
-  }, [canChat, turns.length, pending, error]);
+  }, [canChat, turns.length, pending, error, live]);
 
+  async function analyze() {
+    if (request.current || empty) return;
+    const controller = new AbortController();
+    request.current = controller;
+    fail(false);
+    generate(true);
+    try {
+      const reflection = await reflect(
+        {
+          text: [page.title, page.text].filter(Boolean).join("\n"),
+          tone: prefs.tone,
+          locale: lang,
+          mood: page.mood,
+          provider: engine(prefs),
+        },
+        controller.signal,
+        preview,
+      );
+      if (!controller.signal.aborted) {
+        patch({ reflection, conversation: page.conversation ?? [] });
+        show(true);
+      }
+    } catch {
+      if (!controller.signal.aborted) fail(true);
+    } finally {
+      request.current = null;
+      generate(false);
+      preview(undefined);
+    }
+  }
   const ref = useRef<HTMLButtonElement>(null);
   const blocked = empty && !page.conversation;
   useEffect(() => {
@@ -164,7 +207,8 @@ export function InsightPanel({
     }
     ref.current?.focus({ preventScroll: true });
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+        close();
     };
     window.addEventListener("keydown", escape);
     return () => {
@@ -174,6 +218,10 @@ export function InsightPanel({
   }, [open]);
   useEffect(() => {
     if (!open || blocked || ready) return;
+    if (connected) {
+      if (page.reflection) show(true);
+      return;
+    }
     const id = setTimeout(
       () => {
         if (page.conversation !== undefined) show(true);
@@ -198,29 +246,66 @@ export function InsightPanel({
       dir={lang === "ar" ? "rtl" : "ltr"}
       data-open={open}
       inert={!open}
-      aria-label={t("معاينة تحليل Gemini", "Gemini preview")}
+      aria-label={
+        connected
+          ? t("تأمّل في تدوينتك", "Reflect on your entry")
+          : t("معاينة تحليل Gemini", "Gemini preview")
+      }
     >
       <div>
         <strong>
-          <Sparkles size={18} /> {t("معاينة تحليل Gemini", "Gemini preview")}
+          <Sparkles size={18} />{" "}
+          {connected
+            ? t("تأمّل في تدوينتك", "Reflect on your entry")
+            : t("معاينة تحليل Gemini", "Gemini preview")}
         </strong>
         <button ref={ref} aria-label={t("إغلاق", "Close")} onClick={close}>
           <X size={18} />
         </button>
       </div>
       <small>
-        {t(
-          "ردود تجريبية فقط. تبقى التدوينة والمحادثة على هذا الجهاز.",
-          "Sample replies only. Your entry and chat stay on this device.",
-        )}
+        {connected
+          ? t(
+              "يُحفظ التأمّل في هذا المتصفح. استخدم نصًا تجريبيًا غير حسّاس فقط.",
+              "Reflections are saved in this browser. Use non-sensitive sample text only.",
+            )
+          : t(
+              "ردود تجريبية فقط. تبقى التدوينة والمحادثة على هذا الجهاز.",
+              "Sample replies only. Your entry and chat stay on this device.",
+            )}
       </small>
       <div ref={scroll} className="reflection-scroll">
-        {!ready && blocked ? (
+        {connected && !ready && generating ? (
+          <section className="insight-content">
+            <button onClick={() => request.current?.abort()}>
+              {t("إيقاف", "Stop")}
+            </button>
+            <p dir="auto">{live?.advice || "…"}</p>
+            <ReflectionFlow source={live?.mermaid} />
+          </section>
+        ) : connected && !ready && !empty ? (
+          <section className="insight-content">
+            <button className="studio-primary" onClick={analyze}>
+              {t("ابدأ التأمّل", "Start reflection")}
+            </button>
+            {error && (
+              <p role="alert">
+                {t(
+                  "تعذّر التحليل. راجع المحرك في الإعدادات.",
+                  "Couldn’t reflect. Check the provider in Settings.",
+                )}
+              </p>
+            )}
+          </section>
+        ) : !ready && (blocked || empty) ? (
           <div role="status">
             {t(
               "انتهى رصيد اليوم. يتجدد عند منتصف الليل.",
               "No reflections left today. Your allowance resets at midnight.",
             )}
+            <a className="browse-templates" href="/settings?section=ai&key=1">
+              {t("استخدم مفتاحك", "Use your own key")}
+            </a>
           </div>
         ) : !ready ? (
           <div className="thinking" role="status">
@@ -229,52 +314,68 @@ export function InsightPanel({
           </div>
         ) : (
           <section className="insight-content">
-            <p>
-              {prefs.tone === "practical"
-                ? t(
-                    "اختر لحظة من اليوم. اكتب ما حدث، ثم حدّد خطوة صغيرة للغد.",
-                    "Pick a moment from today. Describe what happened, then name one small step for tomorrow.",
-                  )
-                : prefs.tone === "questions"
-                  ? t(
-                      "أي لحظة بقيت معك اليوم؟ ما الذي جعلها مختلفة؟",
-                      "Which moment stayed with you today? What made it stand out?",
-                    )
-                  : t(
-                      "وسط زحام اليوم، منحتك محادثة قصيرة مع صديق لحظة هدوء. ما الذي جعل الحديث معه مريحًا؟",
-                      "A short conversation with a friend brought a little quiet to a busy day. What made it easy to talk to them?",
-                    )}
-            </p>
-            <div className="meters">
-              {[
-                t("التوتر", "Stress"),
-                t("القلق", "Anxiety"),
-                t("الهدوء", "Calm"),
-              ].map((label, i) => {
-                const value = [4, 3, 7][i];
-                return (
-                  <div key={i}>
-                    <span>
-                      {label}
-                      <bdi dir="ltr">{value} / 10</bdi>
-                    </span>
-                    <div
-                      role="meter"
-                      aria-label={label}
-                      aria-valuenow={value}
-                      aria-valuemin={0}
-                      aria-valuemax={10}
-                    >
-                      <i style={{ width: value * 10 + "%" }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="insight-tags">
-              <span>🌿 {t("هدوء", "Calm")}</span>
-              <span>✨ {t("تواصل", "Connection")}</span>
-            </div>
+            {connected && page.reflection ? (
+              <>
+                <p dir="auto">{page.reflection.advice}</p>
+                <ReflectionFlow source={page.reflection.mermaid} />
+                <ul>
+                  {page.reflection.actionable_tasks.map((task, i) => (
+                    <li key={i} dir="auto">
+                      {task}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <p>
+                  {prefs.tone === "practical"
+                    ? t(
+                        "اختر لحظة من اليوم. اكتب ما حدث، ثم حدّد خطوة صغيرة للغد.",
+                        "Pick a moment from today. Describe what happened, then name one small step for tomorrow.",
+                      )
+                    : prefs.tone === "questions"
+                      ? t(
+                          "أي لحظة بقيت معك اليوم؟ ما الذي جعلها مختلفة؟",
+                          "Which moment stayed with you today? What made it stand out?",
+                        )
+                      : t(
+                          "وسط زحام اليوم، منحتك محادثة قصيرة مع صديق لحظة هدوء. ما الذي جعل الحديث معه مريحًا؟",
+                          "A short conversation with a friend brought a little quiet to a busy day. What made it easy to talk to them?",
+                        )}
+                </p>
+                <div className="meters">
+                  {[
+                    t("التوتر", "Stress"),
+                    t("القلق", "Anxiety"),
+                    t("الهدوء", "Calm"),
+                  ].map((label, i) => {
+                    const value = [4, 3, 7][i];
+                    return (
+                      <div key={i}>
+                        <span>
+                          {label}
+                          <bdi dir="ltr">{value} / 10</bdi>
+                        </span>
+                        <div
+                          role="meter"
+                          aria-label={label}
+                          aria-valuenow={value}
+                          aria-valuemin={0}
+                          aria-valuemax={10}
+                        >
+                          <i style={{ width: value * 10 + "%" }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="insight-tags">
+                  <span>🌿 {t("هدوء", "Calm")}</span>
+                  <span>✨ {t("تواصل", "Connection")}</span>
+                </div>
+              </>
+            )}
             <p>{question}</p>
             <button className="studio-primary" onClick={() => append(question)}>
               <Plus size={16} />
@@ -296,6 +397,7 @@ export function InsightPanel({
                 </div>
                 <div className="bubble">
                   <div dir="auto">{assistant}</div>
+                  {diagram.button(i)}
                 </div>
               </div>
             ))}
@@ -304,9 +406,16 @@ export function InsightPanel({
                 <div className="bubble mine">
                   <div dir="auto">{pending}</div>
                 </div>
-                <small>
-                  {t("نحضّر ردًا تجريبيًا…", "Preparing a sample reply…")}
-                </small>
+                {connected ? (
+                  <div className="bubble">
+                    <div dir="auto">{live?.advice || "…"}</div>
+                    {diagram.button(turns.length)}
+                  </div>
+                ) : (
+                  <small>
+                    {t("نحضّر ردًا تجريبيًا…", "Preparing a sample reply…")}
+                  </small>
+                )}
               </>
             )}
             {error && (
@@ -368,6 +477,7 @@ export function InsightPanel({
           </div>
         </form>
       )}
+      {diagram.dialog}
     </aside>
   );
 }

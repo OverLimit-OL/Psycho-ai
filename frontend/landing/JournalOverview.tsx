@@ -22,6 +22,7 @@ import { dateKey } from "./Dashboard";
 import { useJournalRows } from "./useJournalRows";
 import { journalMonth, readDay, type Month } from "./journalMonth";
 import "./journal-overview.css";
+import { JournalTools, ToolLinks } from "./JournalTools";
 
 function useLabels() {
   const { lang, t } = usePage(),
@@ -41,14 +42,20 @@ export default function JournalOverview({
   search: string;
 }) {
   const { rtl, t, locale } = useLabels();
+  const {
+    data: { view },
+  } = usePage();
   const rows = useJournalRows();
   const today = new Date();
   const selected = readDay(new URLSearchParams(search).get("date"));
   const year = selected.getFullYear(),
     month = selected.getMonth();
   const data = useMemo(
-    () => rows && journalMonth(rows, new Date(year, month, 1)),
-    [rows, year, month],
+    () =>
+      (view === "calendar" || view === "insights") &&
+      rows &&
+      journalMonth(rows, new Date(year, month, 1)),
+    [view, rows, year, month],
   );
   const path = calendar ? "/calendar" : "/insights";
   const adjacent = (delta: number) =>
@@ -68,50 +75,65 @@ export default function JournalOverview({
           {t("تدوينة جديدة", "New entry")}
         </a>
       </div>
-      <div className="month-heading">
-        <h1>
-          {calendar
-            ? t("تقويم اليوميات", "Journal calendar")
-            : t("إحصاءات اليوميات", "Insights")}
-        </h1>
-        <div className="month-controls">
-          {(!current || (calendar && dateKey(today) !== dateKey(selected))) && (
-            <a href={path + byDate(today)}>
-              {calendar ? t("اليوم", "Today") : t("هذا الشهر", "This month")}
-            </a>
-          )}
-          <div className="month-picker">
-            <a
-              href={adjacent(-1)}
-              aria-label={t("الشهر السابق", "Previous month")}
-            >
-              <Prev size={19} />
-            </a>
-            <strong aria-live="polite">
-              {selected.toLocaleDateString(locale, {
-                month: "long",
-                year: "numeric",
-              })}
-            </strong>
-            <a href={adjacent(1)} aria-label={t("الشهر التالي", "Next month")}>
-              <Next size={19} />
-            </a>
-          </div>
-        </div>
-      </div>
-      {data === null ? (
-        <p role="alert">
-          {t(
-            "تعذّر فتح اليوميات في هذا المتصفح.",
-            "Couldn’t open this browser’s journal.",
-          )}
-        </p>
-      ) : !data ? (
-        <p role="status">{t("جارٍ فتح يومياتك…", "Opening your journal…")}</p>
-      ) : calendar ? (
-        <Calendar data={data} selected={selected} />
+      <ToolLinks view={view} search={search} />
+      {view !== "calendar" && view !== "insights" ? (
+        <JournalTools view={view} search={search} rows={rows} />
       ) : (
-        <Insights data={data} />
+        <>
+          <div className="month-heading">
+            <h1>
+              {calendar
+                ? t("تقويم اليوميات", "Journal calendar")
+                : t("إحصاءات اليوميات", "Insights")}
+            </h1>
+            <div className="month-controls">
+              {(!current ||
+                (calendar && dateKey(today) !== dateKey(selected))) && (
+                <a href={path + byDate(today)}>
+                  {calendar
+                    ? t("اليوم", "Today")
+                    : t("هذا الشهر", "This month")}
+                </a>
+              )}
+              <div className="month-picker">
+                <a
+                  href={adjacent(-1)}
+                  aria-label={t("الشهر السابق", "Previous month")}
+                >
+                  <Prev size={19} />
+                </a>
+                <strong aria-live="polite">
+                  {selected.toLocaleDateString(locale, {
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </strong>
+                <a
+                  href={adjacent(1)}
+                  aria-label={t("الشهر التالي", "Next month")}
+                >
+                  <Next size={19} />
+                </a>
+              </div>
+            </div>
+          </div>
+          {data === null ? (
+            <p role="alert">
+              {t(
+                "تعذّر فتح اليوميات في هذا المتصفح.",
+                "Couldn’t open this browser’s journal.",
+              )}
+            </p>
+          ) : !data ? (
+            <p role="status">
+              {t("جارٍ فتح يومياتك…", "Opening your journal…")}
+            </p>
+          ) : calendar ? (
+            <Calendar data={data} selected={selected} />
+          ) : (
+            <Insights data={data} />
+          )}
+        </>
       )}
     </main>
   );

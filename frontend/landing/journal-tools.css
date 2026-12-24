@@ -1,0 +1,245 @@
+#top.play .journal-overview {
+  &
+    :where(
+      .tool-links,
+      .tool-actions,
+      .tool-switch,
+      .report-period,
+      .report-mood,
+      .tool-spot,
+      .memory-list a,
+      .exercise a,
+      .tool-spot a,
+      .tool-spot button,
+      .tool-links a
+    ) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  & :is(.tool-switch, .tool-spot) button {
+    background: none;
+    color: inherit;
+    font: inherit;
+    border: 0;
+    cursor: pointer;
+  }
+  & .tool-links {
+    margin-top: 16px;
+    gap: 5px;
+  }
+  & :is(.tool-links a, .tool-switch a, .tool-switch button) {
+    padding: 8px 14px;
+    border-radius: 22px;
+    font: 550 15px/1.5 var(--round);
+    color: var(--quiet);
+  }
+  & .tool-links a:is(:hover, [aria-current]) {
+    color: var(--text-primary);
+    background: var(--tint);
+  }
+  & .tool-switch {
+    background: var(--tint);
+    border-radius: 25px;
+    padding: 4px;
+    gap: 2px;
+  }
+  & .tool-switch :is([aria-current], [aria-pressed="true"]) {
+    background: var(--bg-surface);
+    box-shadow: 0 2px 3px #27153817;
+    color: var(--text-primary);
+  }
+  & :is(.tool-spot a, .tool-spot button, .exercise a, .report-period > a) {
+    width: fit-content;
+    color: var(--accent);
+    font: 600 15px/1.5 var(--round);
+    padding: 7px 0;
+  }
+  &
+    :is(
+      .tool-spot a,
+      .tool-spot button,
+      .exercise a,
+      .report-period > a,
+      .memory-list a
+    ):hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  & .tool-spot {
+    background: var(--tint);
+    padding: var(--gap);
+    border-radius: 22px;
+    gap: var(--gap);
+    margin: 20px 0;
+    overflow-wrap: anywhere;
+  }
+  & .tool-spot > div {
+    flex: 1;
+    min-width: 0;
+  }
+  & .tool-spot > .friend {
+    width: 90px;
+  }
+  & .tool-date {
+    color: var(--quiet);
+    font-size: 14px;
+    display: block;
+    margin-bottom: 5px;
+  }
+  & .tool-actions {
+    column-gap: 22px;
+    margin-top: 12px;
+  }
+  & .tool-spot .memory-excerpt {
+    white-space: pre-line;
+    font-size: 17px;
+    text-align: start;
+  }
+  & .memory-list a {
+    padding: 15px 4px;
+    border-bottom: var(--rule);
+    column-gap: 14px;
+  }
+  & .memory-list span {
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  & .memory-list bdi {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+  & .exercise-grid,
+  & .report-columns {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: var(--gap) 0;
+  }
+  & .exercise {
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    border: var(--rule);
+    border-radius: 20px;
+  }
+  & .exercise h2 {
+    font-size: 18px;
+  }
+  & .exercise ol {
+    padding-inline-start: 23px;
+    font: 450 15px/1.6 var(--round);
+    color: var(--quiet);
+  }
+  & .exercise li + li {
+    margin-top: 9px;
+  }
+  & .exercise li::marker {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  & .exercise a {
+    margin-top: auto;
+  }
+  & .report-period {
+    gap: 16px;
+  }
+  & .report-period .month-picker span {
+    width: 40px;
+  }
+  & .report-columns {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 32px;
+    border-bottom: var(--rule);
+    padding-bottom: 24px;
+  }
+  & .report-columns table {
+    margin-top: 14px;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 15px;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  & .report-columns :is(th, td) {
+    padding: 9px 3px;
+    border-bottom: var(--rule);
+    text-align: end;
+  }
+  & .report-columns td:last-child {
+    text-align: center;
+  }
+  & .report-columns th:first-child {
+    text-align: start;
+  }
+  & .report-columns thead {
+    font-size: 14px;
+    color: var(--quiet);
+  }
+  & .report-mood {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 34px minmax(72px, 1fr) minmax(0, 2fr) auto;
+  }
+  & .report-mood meter {
+    width: 100%;
+    height: 20px;
+  }
+  & .report-mood meter::-webkit-meter-bar {
+    background: var(--tint);
+    border: none;
+  }
+  & .report-mood meter::-webkit-meter-optimum-value {
+    background: var(--brand-periwinkle);
+    border-radius: 10px;
+  }
+  @media (max-width: 950px) {
+    & .exercise-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 760px) {
+    & .report-columns {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 600px) {
+    & .exercise-grid {
+      grid-template-columns: 1fr;
+    }
+    & .tool-links {
+      justify-content: space-around;
+      gap: 0;
+    }
+    & .tool-links a {
+      padding: 7px 5px;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 13px;
+    }
+    & .tool-spot {
+      display: block;
+    }
+    & .tool-spot > .friend {
+      width: 54px;
+      margin-bottom: 6px;
+    }
+    & .report-columns :is(table, thead) {
+      font-size: 13px;
+    }
+    & .report-period .month-picker span {
+      width: 32px;
+    }
+    & .report-period .month-picker {
+      width: 100%;
+      flex: auto;
+    }
+    & .report-period .month-picker a {
+      flex: none;
+    }
+    & .memory-list bdi {
+      width: 100%;
+    }
+  }
+}

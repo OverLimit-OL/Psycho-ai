@@ -8,6 +8,7 @@ export type Scores = {
 export type Entry = Scores & { text: string; date: string; token: string };
 export type Reflection = Scores & {
   advice: string;
+  mermaid?: string;
   need_doctor: boolean;
   doctor_recommendation: string;
   trigger_words: string[];
@@ -22,6 +23,7 @@ export type Data = {
   props: {
     client?: string;
     staticPreview?: boolean;
+    fallbacks?: string[];
     entries?: Entry[];
     saved?: Reflection & Pick<Entry, "date" | "text">;
     failed?: boolean;
@@ -34,6 +36,7 @@ export type Data = {
 export type Translator = (ar: string, en: string) => string;
 export const Context = createContext<{
   data: Data;
+  startTour: () => void;
   showFlame?: boolean;
   streak?: number;
   t: Translator;

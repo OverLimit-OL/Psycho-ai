@@ -17,6 +17,10 @@ import {
   Reflection,
 } from "./model";
 import { moodPrompt, readPrompt } from "./moodPrompts";
+import { ReflectionFlow } from "./ReflectionFlow";
+import { reflect, personalKey } from "./localAI";
+import { saveLocal, localEntries, entryLink } from "./localHistory";
+import { type Preview } from "./reflectStream";
 const metrics = ["anxiety", "stress", "depression"] as const;
 const colors = ["var(--metric-a)", "var(--metric-b)", "var(--metric-c)"];
 function Indicators({ scores }: { scores: Scores }) {
@@ -94,6 +98,7 @@ function Result({
           <p className="prose" lang="ar" dir="auto">
             {result.advice}
           </p>
+          <ReflectionFlow source={result.mermaid} />
           {result.trigger_words.length > 0 && (
             <div>
               <h2>{t("كلمات من يومك", "Words from your day")}</h2>
@@ -209,6 +214,13 @@ export function Diary() {
   const [result, setResult] = useState<Reflection>();
   const [busy, loading] = useState(false);
   const [problem, setProblem] = useState("");
+  const [draft, showDraft] = useState<Preview>();
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  const live = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (busy) live.current?.scrollIntoView({ block: "nearest" });
+  }, [busy, !!draft?.mermaid]);
   const [check, setCheck] = useState(false);
   useEffect(() => {
     if (result) {
@@ -235,34 +247,39 @@ export function Diary() {
     const form = new FormData(e.currentTarget);
     setProblem("");
     loading(true);
+    const controller = new AbortController();
+    active.current = controller;
     try {
-      const response = await fetch("/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": data.csrf,
-        },
-        body: JSON.stringify({
+      const reflection = await reflect(
+        {
           text,
+          provider: personalKey() ? "personal" : "shared",
+          locale: lang,
           sleep_hours: sleep,
           energy_level: Number(form.get("energy")),
           appetite: form.get("appetite"),
           symptoms: form.getAll("symptoms"),
-        }),
-      });
-      if (response.redirected) {
-        setProblem("login");
-        return;
+        },
+        controller.signal,
+        showDraft,
+      );
+      if (controller.signal.aborted) return;
+      try {
+        await saveLocal(data.email, text, reflection);
+      } catch {
+        throw Error("save_failed");
       }
-      if (response.status === 403) {
-        setProblem("key");
-        return;
-      }
-      if (!response.ok) throw Error();
-      setResult(await response.json());
-    } catch {
-      setProblem("error");
+      setResult(reflection);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setProblem(
+          error instanceof Error && error.message === "save_failed"
+            ? "save"
+            : "error",
+        );
     } finally {
+      active.current = null;
+      showDraft(undefined);
       loading(false);
     }
   }
@@ -295,6 +312,7 @@ export function Diary() {
                       "Start with a moment from today…",
                     )
               }
+              maxLength={16000}
               autoComplete="off"
             />
             <div className="line">
@@ -305,7 +323,11 @@ export function Diary() {
                 type="button"
                 className="start"
                 disabled={!text.trim()}
-                onClick={() => setCheck(true)}
+                onClick={() => {
+                  setCheck(true);
+                  // Start loading before the stream occupies a worker.
+                  void import("./renderFlow").catch(() => {});
+                }}
               >
                 {t("متابعة", "Continue")}
                 <ArrowRight size={18} />
@@ -326,14 +348,6 @@ export function Diary() {
                 onChange={(e) => setSleep(Number(e.target.value))}
               />
             </label>
-            {!sleep && (
-              <small role="alert">
-                {t(
-                  "لا يقبل التحليل حاليًا صفر ساعات نوم. يمكنك العودة إلى نصّك.",
-                  "Analysis currently cannot process zero hours of sleep. You can return to your draft.",
-                )}
-              </small>
-            )}
             <div className="pair">
               <label>
                 {t("الطاقة", "Energy")}
@@ -371,13 +385,23 @@ export function Diary() {
             </fieldset>
             <small>
               {t(
-                "تُرسل التدوينة وهذه التفاصيل إلى Gemini، وتُحفظ التدوينة والنتائج في سجلّك.",
-                "Your entry and check-in will go to Gemini. Your entry and Arabic reflection will be saved in history.",
-              )}
+                "تُحفظ النتيجة في هذا المتصفح فقط. للمعالجة الخارجية استخدم نصًا تجريبيًا بلا تفاصيل شخصية أو حساسة.",
+                "History stays in this browser. Use only non-sensitive examples for external processing.",
+              )}{" "}
+              <a className="under" href="/setup-api-key">
+                {personalKey()
+                  ? t("مفتاح شخصي", "Personal key")
+                  : t("استخدم مفتاحك", "Use your key")}
+              </a>
             </small>
             {problem && (
               <div role="alert">
-                {problem === "login" ? (
+                {problem === "save" ? (
+                  t(
+                    "تعذّر الحفظ. نصّك ما زال هنا.",
+                    "Saving failed. Your draft is still here.",
+                  )
+                ) : problem === "login" ? (
                   <a className="under" target="_blank" href="/login">
                     {t("أعد تسجيل الدخول", "Sign in again")}
                   </a>
@@ -387,7 +411,7 @@ export function Diary() {
                       "تعذّر التحليل. نصّك ما زال هنا.",
                       "Analysis unavailable. Your draft is still here.",
                     )}{" "}
-                    <a className="under" target="_blank" href="/setup-api-key">
+                    <a className="under" href="/setup-api-key">
                       {t("راجع المفتاح", "Check key")}
                     </a>
                   </>
@@ -398,7 +422,7 @@ export function Diary() {
               <button type="button" onClick={() => setCheck(false)}>
                 {t("تعديل النص", "Edit entry")}
               </button>
-              <button disabled={!sleep || busy} className="start">
+              <button disabled={busy} className="start">
                 {busy ? (
                   <>
                     <LoaderCircle className="spin" />
@@ -411,6 +435,23 @@ export function Diary() {
             </div>
           </div>
         </fieldset>
+        {busy && (
+          <div ref={live} className="stack live-reflection" aria-busy="true">
+            <div className="line">
+              <strong role="status">
+                {t("مسوّدة التأمّل", "Draft reflection")} ·{" "}
+                {draft?.provider ?? "Gemini"}
+              </strong>
+              <button type="button" onClick={() => active.current?.abort()}>
+                {t("إيقاف", "Stop")}
+              </button>
+            </div>
+            <ReflectionFlow source={draft?.mermaid} />
+            <p className="prose" dir="auto">
+              {draft?.advice}
+            </p>
+          </div>
+        )}
       </div>
     </form>
   );
@@ -497,13 +538,56 @@ function Trend({ entries }: { entries: Entry[] }) {
 }
 export function History() {
   const { data, t, lang } = usePage();
-  const entries = data.props.entries ?? [];
+  const [local, setLocal] = useState<Awaited<ReturnType<typeof localEntries>>>(
+    [],
+  );
+  const [selected, select] = useState(location.hash);
+  useEffect(() => {
+    const change = () => select(location.hash);
+    window.addEventListener("hashchange", change);
+    void localEntries(data.email)
+      .then(setLocal)
+      .catch(() => {});
+    return () => window.removeEventListener("hashchange", change);
+  }, [data.email]);
+  const saved = local.find((e) => "#" + e.token === selected);
+  if (saved)
+    return (
+      <Result result={saved} text={original(saved.text)} date={saved.date} />
+    );
+  const entries = [...local, ...(data.props.entries ?? [])];
   return (
     <>
       <div className="line">
         <h1>{t("يومياتي", "My journal")}</h1>
         {!!entries.length && (
-          <a className="under" href="/download_history">
+          <a
+            className="under"
+            href={
+              local.length
+                ? "data:text/csv;charset=utf-8," +
+                  encodeURIComponent(
+                    [
+                      "Date,Anxiety,Stress,Depression,Entry",
+                      ...entries.map((e) =>
+                        [
+                          e.date,
+                          e.anxiety,
+                          e.stress,
+                          e.depression,
+                          '"' +
+                            original(e.text)
+                              .replace(/^[=+@-]/, "'$&")
+                              .replaceAll('"', '""') +
+                            '"',
+                        ].join(","),
+                      ),
+                    ].join("\n"),
+                  )
+                : "/download_history"
+            }
+            download="journal.csv"
+          >
             <Download size={18} />
             {t("تنزيل CSV", "Download CSV")}
           </a>
@@ -530,7 +614,7 @@ export function History() {
               <a
                 className="story stack"
                 key={entry.token}
-                href={"/p/chat?chpaV1=" + encodeURIComponent(entry.token)}
+                href={entryLink(entry.token)}
               >
                 <time>{dateLabel(lang, entry.date)}</time>
                 <p dir="auto">{original(entry.text)}</p>

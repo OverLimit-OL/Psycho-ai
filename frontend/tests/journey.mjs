@@ -23,6 +23,7 @@ try {
   const p = await browser.newPage({ reducedMotion: "reduce" });
   p.setDefaultTimeout(3200);
   const errors = [];
+  p.on("dialog",d=>d.accept());
   p.on("pageerror", (e) => errors.push(e.message));
   await p.route("**/*", (route) => {
     const url = route.request().url();
@@ -176,11 +177,12 @@ try {
   assert.equal(await marked.count(), 1);
   await nav("/history");
   await check("empty");
-  await submit(".quiet .start", "/setup-api-key");
+  await submit(".quiet .start", "/n/chat");
   await nav("/dashboard");
   await click(".cast-row button:nth-child(4)");
   const firstQuestion = await p.locator(".write-now p").innerText();
-  await submit(".write-link", "/setup-api-key");
+  await submit(".write-link", "/n/chat");
+  await nav("/setup-api-key"+new URL(p.url()).hash);
   await check("setup");
   await fill("api_key", "local-example-key");
   await submit("form .start", "/n/chat");
@@ -214,7 +216,9 @@ try {
   await nav("/history");
   await check("history");
   const csv = await p.request.get(base + "/download_history");
-  assert((await csv.text()).includes("A &amp; B &lt;example&gt;"));
+  assert(!(await csv.text()).includes("example&gt;"));
+  await p.waitForSelector(".story");
+  assert(decodeURIComponent(await p.locator("a[download]").getAttribute("href")).includes("A & B <example>"));
   await click(".story");
   await p.waitForSelector(".reading");
   assert.equal(await p.locator("details p").textContent(), words);

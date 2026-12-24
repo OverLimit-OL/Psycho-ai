@@ -9,6 +9,10 @@ export function readDay(value: string | null) {
   return new Date();
 }
 
+export function countWords(text: string) {
+  return text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu)?.length ?? 0;
+}
+
 export function journalMonth(rows: Page[], selected: Date) {
   const year = selected.getFullYear(),
     month = selected.getMonth();
@@ -38,8 +42,7 @@ export function journalMonth(rows: Page[], selected: Date) {
     const day = days[time.getDate() - 1];
     day.entries.push(page);
     entries++;
-    const count =
-      page.text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu)?.length ?? 0;
+    const count = countWords(page.text);
     day.words += count;
     words += count;
     const mood = page.mood;

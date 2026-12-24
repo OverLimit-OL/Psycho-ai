@@ -1,6 +1,8 @@
+import { WorkspaceTour } from "./WorkspaceTour";
+import { connected, personalKey, savePersonalKey } from "./localAI";
 import { useDailyWriting } from "./useDailyWriting";
 import { SoundButton, SoundProvider } from "./NatureSounds";
-import { readPrompt } from "./moodPrompts";
+
 import { JournalLinks, AccountMenu } from "./DeskDetails";
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import {
@@ -42,6 +44,9 @@ function workspaceTarget(path: string) {
     case "/write":
       return "write";
     case "/insights":
+    case "/reports":
+    case "/memories":
+    case "/templates":
     case "/calendar":
       return path.slice(1);
     case "/history":
@@ -52,6 +57,7 @@ function workspaceTarget(path: string) {
       return "settings";
     case "/new-entry":
       return "new-entry";
+    case "/guest":
     case "/dashboard":
       return "dashboard";
   }
@@ -66,6 +72,21 @@ export function Workspace({ data: initial }: { data: Data }) {
     );
   }
   const settings = view === "settings" && !!initial.props.staticPreview;
+  const [homeStop, setHomeStop] = useState("navigation");
+  const [tour, setTour] = useState(
+    () =>
+      !!initial.props.staticPreview &&
+      initial.view === "dashboard" &&
+      new URLSearchParams(location.search).get("tour") === "1",
+  );
+  useEffect(() => {
+    if (!tour) return;
+    const url = new URL(location.href);
+    if (url.searchParams.has("tour")) {
+      url.searchParams.delete("tour");
+      history.replaceState(history.state, "", url);
+    }
+  }, [tour]);
   const theme = useThemeChoice();
   const [prefs, change] = usePreferences();
   const [section, setSection] = useState(location.search);
@@ -75,7 +96,13 @@ export function Workspace({ data: initial }: { data: Data }) {
     name: (initial.props.staticPreview && prefs.name) || initial.name,
   };
   const chatting = view === "new-entry";
-  const overview = view === "insights" || view === "calendar";
+  const overview = [
+    "insights",
+    "calendar",
+    "reports",
+    "memories",
+    "templates",
+  ].includes(view);
   const archive = view === "archive" || view === "reader";
   const journal =
     overview ||
@@ -151,9 +178,15 @@ export function Workspace({ data: initial }: { data: Data }) {
     document.documentElement.lang = lang;
     document.documentElement.dir = en ? "ltr" : "rtl";
     document.title = overview
-      ? (view === "calendar"
-          ? t("تقويم اليوميات", "Journal calendar")
-          : t("إحصاءات اليوميات", "Insights")) + " · PsychoAI"
+      ? (view === "reports"
+          ? t("التقارير", "Reports")
+          : view === "memories"
+            ? t("الذكريات", "Memories")
+            : view === "templates"
+              ? t("قوالب الكتابة", "Writing templates")
+              : view === "calendar"
+                ? t("تقويم اليوميات", "Journal calendar")
+                : t("إحصاءات اليوميات", "Insights")) + " · PsychoAI"
       : archive
         ? (view === "reader"
             ? t("قراءة التدوينة", "Read entry")
@@ -175,6 +208,12 @@ export function Workspace({ data: initial }: { data: Data }) {
     <Context.Provider
       value={{
         data,
+        startTour: () => {
+          if (preview) {
+            setHomeStop("navigation");
+            setTour(true);
+          } else location.assign("/guest?tour=1");
+        },
         t,
         lang,
         streak,
@@ -197,8 +236,9 @@ export function Workspace({ data: initial }: { data: Data }) {
                 if (
                   !link ||
                   link.target === "_blank" ||
+                  link.closest(".first-steps") ||
                   (link.closest(".studio") &&
-                    !link.matches(".journal-history")) ||
+                    !link.matches(".journal-history, .browse-templates")) ||
                   link.pathname === "/" ||
                   link.origin !== location.origin
                 )
@@ -213,11 +253,16 @@ export function Workspace({ data: initial }: { data: Data }) {
                   )
                     return;
                   event.preventDefault();
+                  // Let the guide scroll between Home sections without resetting the viewport.
                   if (studio.current?.hasPending()) return;
+                  if (tour && target === "dashboard") {
+                    setHomeStop(link.dataset.homeStop || "dashboard");
+                    if (link.dataset.homeStop && view === "dashboard") return;
+                  }
                   const writing = target === "write";
                   // Keep the selected month when switching between the two views.
                   const nextSearch =
-                    overview &&
+                    (view === "calendar" || view === "insights") &&
                     (target === "insights" || target === "calendar") &&
                     link.closest("header")
                       ? section
@@ -239,12 +284,26 @@ export function Workspace({ data: initial }: { data: Data }) {
                   return;
                 }
                 if (link.pathname === "/logout") {
+                  if (connected) {
+                    savePersonalKey("");
+                    sessionStorage.removeItem("psychoai.consent");
+                    location.assign("/");
+                    return;
+                  }
                   location.assign("/login");
                   return;
                 }
                 demoDialog.current?.showModal();
               }
-            : undefined
+            : (event) => {
+                if (
+                  connected &&
+                  (event.target as Element).closest('a[href="/logout"]')
+                ) {
+                  savePersonalKey("");
+                  sessionStorage.removeItem("psychoai.consent");
+                }
+              }
         }
         className={
           playfulAuth
@@ -326,8 +385,8 @@ export function Workspace({ data: initial }: { data: Data }) {
             >
               <p>
                 {t(
-                  "هذه معاينة للوحة اليوميات ببيانات تجريبية. هذه الميزة متاحة في التطبيق الكامل فقط.",
-                  "This dashboard uses sample entries. This action is only available in the full app.",
+                  "هذه الميزة متاحة في التطبيق الكامل فقط.",
+                  "This action is only available in the full app.",
                 )}
               </p>
               <button type="submit" onClick={() => demoDialog.current?.close()}>
@@ -336,6 +395,7 @@ export function Workspace({ data: initial }: { data: Data }) {
             </dialog>
           )}
           {!playfulAuth && <Messages />}
+          {tour && <WorkspaceTour home={homeStop} close={setTour} />}
           {auth ? (
             <Auth playful={playfulAuth} />
           ) : overview ? (
@@ -765,8 +825,8 @@ function Setup() {
         <h1>{t("اربط يومياتك بـ Gemini", "Connect to Gemini")}</h1>
         <p>
           {t(
-            "تحتاج إلى مفتاحك الشخصي للتحليل. يُحفظ المفتاح مشفّرًا، ويمكنك استبداله هنا.",
-            "Analysis uses your own API key. It’s stored encrypted. Saving a new key replaces the current one.",
+            "يُحفظ المفتاح في علامة التبويب هذه فقط. يمكنك أيضًا استخدام الرصيد المجاني.",
+            "Your key stays in this tab between requests. You can also use the guest allowance.",
           )}
         </p>
         <a
@@ -785,15 +845,33 @@ function Setup() {
       <form
         method="post"
         className="sheet stack"
-        action={
-          "/setup-api-key" + (readPrompt(location.hash) ? location.hash : "")
-        }
+        onSubmit={(e) => {
+          e.preventDefault();
+          savePersonalKey(
+            String(new FormData(e.currentTarget).get("api_key")).trim(),
+          );
+          location.assign("/n/chat" + location.hash);
+        }}
       >
         <Token />
         <Secret api />
         <button className="start">
           {t("حفظ وبدء الكتابة", "Save and start writing")}
         </button>
+        {personalKey() && (
+          <button
+            type="button"
+            onClick={() => {
+              savePersonalKey("");
+              location.assign("/n/chat" + location.hash);
+            }}
+          >
+            {t(
+              "إزالة المفتاح واستخدام رصيد الضيف",
+              "Remove key and use guest allowance",
+            )}
+          </button>
+        )}
         <a href="/dashboard">{t("العودة", "Back to dashboard")}</a>
       </form>
     </div>

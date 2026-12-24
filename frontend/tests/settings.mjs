@@ -57,11 +57,11 @@ try {
   await input.fill("dummy");
   await click("Show key");
   assert.equal(await input.getAttribute("type"), "text");
-  await click("Test Key");
+  await click("Check format");
   await p.waitForSelector(".invalid");
   const test = "AIzaSy" + "d".repeat(33);
   await input.fill(test);
-  await click("Test Key");
+  await click("Check format");
   await click("Save Key");
   assert(
     !(await p.evaluate(() => JSON.stringify(localStorage))).includes(test),
@@ -122,13 +122,13 @@ try {
   await p.click(".reflect-toggle");
   await p.waitForSelector(".meters");
   const quota = () => loc(".reply-form bdi").innerText();
-  assert.equal(await quota(), "7/10");
+  assert.equal(await quota(), "9/10");
   await shot("drawer");
   for (const [i, message] of ["First", "ثانياً"].entries()) {
     await p.fill(".reply-form textarea", message);
     await p.press(".reply-form textarea", "Enter");
     await loc(".bubble:not(.mine)").nth(i).waitFor();
-    assert.equal(await quota(), 6 - i + "/10");
+    assert.equal(await quota(), 8 - i + "/10");
   }
   assert.match(await loc(".bubble:not(.mine)").first().innerText(), /minutes/);
   await shot("thread");
@@ -137,11 +137,11 @@ try {
   await p.click(".reflect-toggle");
   await p.waitForSelector(".bubble");
   assert.equal(await loc(".bubble").count(), 4);
-  assert.equal(await quota(), "5/10");
+  assert.equal(await quota(), "7/10");
   await settings();
   assert.equal(
     await loc("[role=progressbar]").getAttribute("aria-valuenow"),
-    "5",
+    "7",
   );
   await tab(1);
   await p.check(".provider:last-child input");

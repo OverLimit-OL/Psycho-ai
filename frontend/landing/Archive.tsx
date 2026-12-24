@@ -1,3 +1,4 @@
+import { useChatDiagram } from "./ReflectionFlow";
 import { useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
@@ -12,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { usePage, dateLabel } from "./model";
-import { dateKey, sampleEntries } from "./Dashboard";
+import { dateKey } from "./Dashboard";
 import { Friend } from "./Play";
 import { CoverArt } from "./studio/CoverArt";
 import { writingExtensions } from "./studio/writingExtensions";
@@ -22,6 +23,7 @@ import "./archive.css";
 
 function Reading({ page }: { page: Page }) {
   const { t } = usePage();
+  const diagram = useChatDiagram(page.conversation ?? []);
   const editor = useEditor({
     extensions: writingExtensions(),
     content: page.content,
@@ -31,6 +33,7 @@ function Reading({ page }: { page: Page }) {
   });
   return (
     <>
+      {diagram.dialog}
       <EditorContent className="reading-copy" editor={editor} />
       {!!page.conversation?.length && (
         <details className="saved-talk">
@@ -43,6 +46,7 @@ function Reading({ page }: { page: Page }) {
             <div key={i}>
               <p dir="auto">{user}</p>
               <p dir="auto">{assistant}</p>
+              {diagram.button(i)}
             </div>
           ))}
         </details>
@@ -66,45 +70,25 @@ export default function Archive({
   const rows = useJournalRows();
   const params = new URLSearchParams(search);
   const id = params.get("chpaV1");
-  const sample = reader ? !!id?.startsWith("sample-") : params.has("samples");
   const [query, filter] = useState("");
   const [pinned, pin] = useState(false);
-  const samples = sampleEntries(t, dateKey(new Date()));
-  const titles = [
-    t("نزهة بعد العمل", "A walk after work"),
-    t("فصل قبل النوم", "One more chapter"),
-    t("بعد الاجتماع", "After the meeting"),
-    t("الاستعداد للعرض", "Practicing my talk"),
-    t("ترتيب مكتبي", "A tidy desk"),
-    t("وقت للقراءة", "Time to read"),
-  ];
-  const records = sample
-    ? samples.map((e, i) => ({
-        id: e.token,
-        day: e.date,
-        title: titles[i],
-        text: e.text,
-        page: undefined,
-      }))
-    : (rows ?? []).map((page) => ({
-        id: page.id,
-        day: dateKey(new Date(page.updated)),
-        title: entryTitle(page, lang),
-        text: page.text,
-        page,
-      }));
+  const records = (rows ?? []).map((page) => ({
+    id: page.id,
+    day: dateKey(new Date(page.updated)),
+    title: entryTitle(page, lang),
+    text: page.text,
+    page,
+  }));
   const heading = t("سجل التدوينات", "Journal history");
   const item = records.find((r) => r.id === id);
   const matching = records.filter(
     (r) =>
-      (sample || !pinned || r.page?.pinned) &&
+      (!pinned || r.page.pinned) &&
       [r.title, r.text, r.day, dateLabel(lang, r.day)].some((text) =>
         text?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
       ),
   );
-  const back = reader
-    ? "/history" + (sample ? "?samples=1" : "")
-    : "/dashboard";
+  const back = reader ? "/history" : "/dashboard";
   return (
     <main className="archive" dir={dir}>
       <div className="archive-links">
@@ -112,7 +96,7 @@ export default function Archive({
           <Back size={18} />
           {reader ? heading : t("الرئيسية", "Home")}
         </a>
-        {reader && item?.page ? (
+        {reader && item ? (
           <a
             className="archive-action"
             href={"/write?entry=" + encodeURIComponent(item.id)}
@@ -130,32 +114,14 @@ export default function Archive({
       {!reader && (
         <>
           <div className="archive-title">
-            <div>
-              <h1>{heading}</h1>
-              <div className="archive-tabs">
-                <a aria-current={!sample ? "page" : undefined} href="/history">
-                  {t("تدويناتي", "My entries")}
-                </a>
-                <a
-                  aria-current={sample ? "page" : undefined}
-                  href="/history?samples=1"
-                >
-                  {t("أمثلة", "Samples")}
-                </a>
-              </div>
-            </div>
+            <h1>{heading}</h1>
             <CoverArt />
           </div>
           <p className="archive-context">
-            {sample
-              ? t(
-                  "هذه أمثلة توضيحية منفصلة عن تدويناتك.",
-                  "These examples are separate from your journal.",
-                )
-              : t(
-                  "تدويناتك ومحادثاتك المحفوظة في هذا المتصفح، مرتّبة حسب آخر تعديل.",
-                  "Entries and chats saved in this browser, most recently edited first.",
-                )}
+            {t(
+              "تدويناتك ومحادثاتك المحفوظة في هذا المتصفح، مرتّبة حسب آخر تعديل.",
+              "Entries and chats saved in this browser, most recently edited first.",
+            )}
           </p>
           <div className="archive-tools">
             <label>
@@ -169,16 +135,14 @@ export default function Archive({
                 onChange={(e) => filter(e.target.value)}
               />
             </label>
-            {!sample && (
-              <button aria-pressed={pinned} onClick={() => pin(!pinned)}>
-                <Pin size={16} />
-                {t("المثبّتة", "Pinned")}
-              </button>
-            )}
+            <button aria-pressed={pinned} onClick={() => pin(!pinned)}>
+              <Pin size={16} />
+              {t("المثبّتة", "Pinned")}
+            </button>
           </div>
         </>
       )}
-      {!sample && !rows ? (
+      {!rows ? (
         <p role="status">
           {rows === null
             ? t(
@@ -192,10 +156,8 @@ export default function Archive({
           <div className="entry-reader" key={item.id}>
             <div className="reading-date">
               <time dateTime={item.day}>{dateLabel(locale, item.day)}</time> ·{" "}
-              {item.page
-                ? categories(t)[item.page.kind ?? 0]
-                : t("مثال", "Sample")}
-              {item.page?.mood !== undefined && (
+              {categories(t)[item.page.kind ?? 0]}
+              {item.page.mood !== undefined && (
                 <span>
                   <Friend i={item.page.mood} />
                   {moods(t)[item.page.mood]}
@@ -203,7 +165,7 @@ export default function Archive({
               )}
             </div>
             <h1 dir="auto">{item.title}</h1>
-            {item.page ? <Reading page={item.page} /> : <p>{item.text}</p>}
+            <Reading page={item.page} />
           </div>
         ) : (
           <p role="status">
@@ -245,23 +207,21 @@ export default function Archive({
                 <span>
                   <bdi>{text || t("فتح التدوينة", "Open entry")}</bdi>
                 </span>
-                {page && (
-                  <small>
-                    {new Date(page.updated).toLocaleTimeString(locale, {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
-                    {!!page.conversation?.length && (
-                      <>
-                        <MessageCircle size={14} />
-                        {t("محادثة محفوظة", "Saved chat")}
-                      </>
-                    )}
-                  </small>
-                )}
+                <small>
+                  {new Date(page.updated).toLocaleTimeString(locale, {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                  {!!page.conversation?.length && (
+                    <>
+                      <MessageCircle size={14} />
+                      {t("محادثة محفوظة", "Saved chat")}
+                    </>
+                  )}
+                </small>
               </div>
-              {page?.pinned && <Pin size={16} />}
-              {page?.mood !== undefined && (
+              {page.pinned && <Pin size={16} />}
+              {page.mood !== undefined && (
                 <span title={moods(t)[page.mood]}>
                   <Friend i={page.mood} />
                 </span>

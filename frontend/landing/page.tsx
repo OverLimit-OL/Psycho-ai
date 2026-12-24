@@ -486,8 +486,8 @@ function Landing() {
         "Can I write without a Gemini key?",
       ),
       copy(
-        "نعم، استخدم مسوّدة التجربة في هذه الصفحة ونزّلها كملف نصّي. تحتاج إلى حساب ومفتاح للتحليل وحفظ التدوينات في السجل.",
-        "Yes. Use the practice page above and download your draft as a text file. Analysis and saved history require an account and your own key.",
+        "نعم. يمنحك وضع الضيف ١٠ استخدامات يوميًا على شبكتك، وتبقى يومياتك في المتصفح.",
+        "Yes. Guest mode includes 10 daily AI uses shared across your network. Writing stays available after that.",
       ),
     ],
     [
@@ -521,8 +521,8 @@ function Landing() {
     [
       copy("ما لغة يومياتي؟", "Which languages are supported?"),
       copy(
-        "واجهة التطبيق متاحة بالعربية والإنجليزية. نتائج التحليل بالعربية حاليًا.",
-        "The interface is available in English and Arabic. AI reflections are currently written in Arabic.",
+        "يدعم التطبيق العربية والإنجليزية ويتبع الرد لغة تدوينتك.",
+        "The app supports English and Arabic. Reflections follow the language of your entry.",
       ),
     ],
   ];
@@ -664,8 +664,8 @@ function Landing() {
               </h1>
               <p>
                 {t(
-                  "اكتب عن يومك كما عشته. استخدم مفتاح Gemini الخاص بك لتحصل على قراءة بالعربية، ثم عُد إلى يومياتك لترى ما تغيّر.",
-                  "Write about your day in your own words. Use your Gemini key for a reflection in Arabic, then look back through your journal to see what’s changed.",
+                  "اكتب بحرية واحفظ يومياتك في المتصفح. للضيف ١٠ استخدامات مجانية يوميًا أو يمكنك استخدام مفتاح Gemini الخاص بك.",
+                  "Write freely in your browser. Get 10 free AI uses a day as a guest, or use your own Gemini key.",
                 )}
               </p>
               <div className="buttons">
@@ -673,8 +673,11 @@ function Landing() {
                   <Feather size={18} />
                   {t("أنشئ حساب مجاناً", "Create a free account")}
                 </a>
+                <a className="try" href={document.documentElement.dataset.service === "flask" ? "/guest" : "/dashboard"}>
+                  {t("الدخول كضيف", "Continue as guest")}
+                </a>
                 <a className="try" href="#practice">
-                  {t("جرّب الآن بلا حساب", "Try without an account")}
+                  {t("جرّب الكتابة", "Try writing")}
                   <ChevronDown size={17} />
                 </a>
               </div>

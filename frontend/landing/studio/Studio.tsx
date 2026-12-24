@@ -150,13 +150,47 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
           last = sessionStorage.getItem("studio.active") || "";
         } catch {}
         const prompt = readPrompt(location.hash);
-        const requested = new URLSearchParams(location.search).get("entry");
+        const params = new URLSearchParams(location.search);
+        const requested = params.get("entry");
+        const template = Number(params.get("template"));
         if (requested) {
           last = requested;
           history.replaceState(null, "", location.pathname);
         }
         const previous = rows.find((p) => !p.trash && (!last || p.id === last));
         setPages(rows);
+        if (
+          !requested &&
+          params.has("new") &&
+          Number.isInteger(template) &&
+          template > 0 &&
+          templates(t)[template]
+        ) {
+          const guided = newPage(t, 0, template);
+          guided.prompt = undefined;
+          const locale = lang === "ar" ? "ar-EG" : "en";
+          const dates = new Intl.DateTimeFormat(locale, {
+            dateStyle: "medium",
+          });
+          if (template === 7) {
+            const memory = rows.find(
+              (row) => !row.trash && row.id === params.get("memory"),
+            );
+            if (memory)
+              guided.title +=
+                " · " + (memory.title.trim() || dates.format(memory.created));
+          } else if (template === 5 || template === 6) {
+            const from = Date.parse(params.get("from") + "T12:00:00");
+            const to = Date.parse(params.get("to") + "T12:00:00");
+            if (Number.isFinite(from) && Number.isFinite(to) && from <= to)
+              guided.title +=
+                " · " + dates.formatRange(new Date(from), new Date(to));
+          }
+          guided.title = guided.title.slice(0, 180);
+          activate(guided, true);
+          history.replaceState(null, "", location.pathname);
+          return;
+        }
         if (
           !prompt &&
           previous &&
@@ -380,15 +414,21 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
             <X size={18} />
           </button>
         </div>
-        {templates(t).map(({ name }, i) => {
-          const Icon = [FileText, Notebook, Heart, Mail, ListChecks][i];
-          return (
-            <button key={i} onClick={() => create(i)}>
-              <Icon size={19} />
-              {name}
-            </button>
-          );
-        })}
+        <a className="browse-templates" href="/templates">
+          <Notebook size={18} />
+          {t("تصفّح قوالب الكتابة", "Browse writing templates")}
+        </a>
+        {templates(t)
+          .slice(0, 5)
+          .map(({ name }, i) => {
+            const Icon = [FileText, Notebook, Heart, Mail, ListChecks][i];
+            return (
+              <button key={i} onClick={() => create(i)}>
+                <Icon size={19} />
+                {name}
+              </button>
+            );
+          })}
       </dialog>
     </div>
   );

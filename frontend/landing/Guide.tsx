@@ -399,24 +399,24 @@ export function GettingStarted({
 }: Copy & { playful: boolean }) {
   const steps = [
     [
-      copy("أنشئ حسابك", "Create an account"),
+      copy("ابدأ كضيف", "Start as a guest"),
       copy(
-        "سجّل ببريدك الإلكتروني وكلمة مرور. استخدم حروفًا إنجليزية عند كتابة اسمك.",
-        "Register with an email and password. Enter your name using English letters.",
+        "افتح يومياتك دون تسجيل. يمكنك الكتابة بحرية واستخدام الذكاء الاصطناعي حتى ١٠ مرات يوميًا على شبكتك.",
+        "Open your journal without signing up. Write freely and share 10 daily AI uses across your network.",
       ),
     ],
     [
-      copy("اربط مفتاح Gemini", "Connect your Gemini key"),
+      copy("اختر محركك", "Choose your provider"),
       copy(
-        "قبل أول تحليل، ستحتاج إلى مفتاح API خاص بك. ألصقه في صفحة الإعداد داخل حسابك. يمكنك استبداله لاحقًا من الإعدادات.",
-        "Before your first analysis, you’ll need a personal API key. Paste it into the key setup page after signing in. You can replace it later in Settings.",
+        "استخدم رصيد الضيف أو أضف مفتاح Gemini من الإعدادات لاستخدام رصيدك الخاص.",
+        "Use the guest allowance or add your Gemini key in Settings to use your own quota.",
       ),
     ],
     [
-      copy("اكتب وراجع قبل الإرسال", "Review before sending"),
+      copy("راجع قبل الإرسال", "Review before sending"),
       copy(
-        "اكتب تدوينتك وأضف تفاصيل النوم والطاقة والشهية. اختر «تحليل وحفظ» لتصلك قراءة بالعربية وتعود إليها في سجلّك.",
-        "Write an entry and add sleep, energy and appetite details. Choose “Analyze and save” for an Arabic reflection you can revisit in History.",
+        "تبقى اليوميات في متصفحك. يطّلع المزوّد على ما ترسله للتحليل، فتجنّب التفاصيل الحسّاسة.",
+        "Your journal stays in this browser. The provider receives what you send for reflection, so leave out sensitive details.",
       ),
     ],
   ];

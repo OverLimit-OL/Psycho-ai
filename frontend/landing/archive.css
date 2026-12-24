@@ -17,7 +17,6 @@
       .archive-links,
       .archive-title,
       .archive-tools,
-      .archive-tabs,
       .reading-date,
       .reading-date span,
       a,
@@ -64,20 +63,11 @@
     width: clamp(88px, 22vw, 156px);
     height: auto;
   }
-  & .archive-tabs {
-    gap: 5px;
-  }
-  & :is(.archive-tabs a, button) {
+  & button {
     border-radius: 24px;
     padding: 6px 14px;
   }
-  &
-    :is(
-      [aria-current],
-      button[aria-pressed="true"],
-      button:hover,
-      .archive-tabs a:hover
-    ) {
+  & :is(button[aria-pressed="true"], button:hover) {
     background: var(--pond);
   }
   & .archive-tools label {
@@ -223,7 +213,7 @@
     & .archive-row svg:last-child {
       display: none;
     }
-    & :is(.archive-tabs a, button, .archive-action) {
+    & :is(button, .archive-action) {
       padding: 6px 9px;
       font-size: 14px;
       gap: 6px;

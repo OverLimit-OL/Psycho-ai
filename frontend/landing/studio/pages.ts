@@ -8,6 +8,8 @@ export type PaperTheme = {
   strength: number;
 };
 export type Page = {
+  chatId?: string;
+  reflection?: import("../model").Reflection;
   conversation?: import("../preferences").Exchange[];
   background?: PaperTheme;
   id: string;
@@ -49,7 +51,17 @@ export async function clearPages() {
   await clear(store);
   writingChanged(0);
 }
-export const loadPages = () => values<Page>(store);
+export async function loadPages() {
+  // Reading a streak in a fresh temporary chat should not create a journal.
+  if (
+    indexedDB.databases &&
+    !(await indexedDB.databases()).some(
+      (db) => db.name === "psychoai-studio-v1",
+    )
+  )
+    return [];
+  return values<Page>(store);
+}
 export async function savePage(page: Page) {
   await set(page.id, page, store);
   if (page.writtenAt) writingChanged(page.writtenAt);
@@ -105,6 +117,51 @@ export function templates(t: Translator) {
       ],
     },
     { name: t("قائمة مهام", "Checklist"), blocks: [] },
+    {
+      name: t("مراجعة الأسبوع", "Weekly reflection"),
+      blocks: [
+        t(
+          "ما اللحظة التي بقيت معي هذا الأسبوع؟",
+          "Which moment from this week stayed with me?",
+        ),
+        t("متى شعرت أن لديّ طاقة؟", "When did I feel most energized?"),
+        t(
+          "ما الذي أودّ تخصيص وقت له الأسبوع القادم؟",
+          "What will I make time for next week?",
+        ),
+      ],
+    },
+    {
+      name: t("مراجعة الشهر", "Monthly reflection"),
+      blocks: [
+        t(
+          "ما الذي تغيّر منذ بداية الشهر؟",
+          "What changed since the start of the month?",
+        ),
+        t(
+          "ما الإنجاز الصغير الذي أريد الاحتفاء به؟",
+          "Which small win deserves a little celebration?",
+        ),
+        t(
+          "ما الذي أريد مواصلته الشهر القادم؟",
+          "What would I like to continue next month?",
+        ),
+      ],
+    },
+    {
+      name: t("بين الأمس واليوم", "Then and now"),
+      blocks: [
+        t(
+          "ما الذي أتذكّره عن تلك اللحظة؟",
+          "What do I remember about that moment?",
+        ),
+        t("ما الذي أراه بشكل مختلف الآن؟", "What do I see differently now?"),
+        t(
+          "ماذا أودّ أن أقول لنفسي وقتها؟",
+          "What would I tell myself back then?",
+        ),
+      ],
+    },
   ];
 }
 export function newPage(t: Translator, kind = 0, template = 0): Page {
