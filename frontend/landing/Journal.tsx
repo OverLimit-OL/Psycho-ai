@@ -17,6 +17,7 @@ import {
   Reflection,
 } from "./model";
 import { moodPrompt, readPrompt } from "./moodPrompts";
+import { Friend } from "./Play";
 import { ReflectionFlow } from "./ReflectionFlow";
 import { reflect, personalKey } from "./localAI";
 import { saveLocal, localEntries, entryLink } from "./localHistory";
@@ -83,9 +84,9 @@ function Result({
           {t("السجل", "History")}
         </a>
       </div>
-      <h1>{t("تأمّلات اليوم", "Today’s reflection")}</h1>
+      <h1>{t("تأمّل في يومك", "Your reflection")}</h1>
       <div className="split">
-        <div className="stack">
+        <div className="stack reflection-paper">
           <details open={!!date}>
             <summary>
               {t("ما كتبته", "Your entry")}
@@ -232,7 +233,9 @@ export function Diary() {
     return (
       <div className="quiet">
         <h1>{t("تعذّر فتح التدوينة", "Entry unavailable")}</h1>
-        <a href="/account/history">{t("العودة إلى السجل", "Back to history")}</a>
+        <a href="/account/history">
+          {t("العودة إلى السجل", "Back to history")}
+        </a>
       </div>
     );
   const saved = data.props.saved;
@@ -285,13 +288,20 @@ export function Diary() {
   }
   return (
     <form onSubmit={submit} className="compose">
-      <time>{dateLabel(lang)}</time>
+      <div className="reflection-nav">
+        <time>{dateLabel(lang)}</time>
+        <a href="/account/history">
+          <BookOpen size={17} />
+          {t("تأملاتي", "My reflections")}
+        </a>
+      </div>
       <h1>
         {check
           ? t("كيف كان يومك؟", "A little context")
           : t("ماذا بقي في بالك؟", "What’s on your mind?")}
       </h1>
       <div className="sheet stack">
+        <Friend i={check ? 4 : 3} account />
         {!check && (
           <>
             <textarea
@@ -559,7 +569,7 @@ export function History() {
   return (
     <>
       <div className="line">
-        <h1>{t("يومياتي", "My journal")}</h1>
+        <h1>{t("تأملاتي", "My reflections")}</h1>
         {!!entries.length && (
           <a
             className="under"
@@ -593,9 +603,21 @@ export function History() {
           </a>
         )}
       </div>
+      <div className="reflection-nav">
+        <a href="/history">
+          <BookOpen size={17} />
+          {t("سجل اليوميات", "Journal history")}
+        </a>
+        {!!entries.length && (
+          <a href="/n/chat">
+            <Feather size={17} />
+            {t("تأمّل جديد", "New reflection")}
+          </a>
+        )}
+      </div>
       {!entries.length ? (
         <div className="quiet">
-          <BookOpen size={42} />
+          <Friend i={2} account />
           <p>
             {t(
               "ستجد تدويناتك هنا بعد أول تحليل.",

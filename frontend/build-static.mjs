@@ -61,6 +61,7 @@ for (const path of [
   "login",
   "register",
   "licenses",
+  "404",
   "help",
   "privacy",
   ...workspace,
@@ -74,33 +75,7 @@ for (const path of [
     props: { staticPreview: true },
   };
   if (path === "licenses") {
-    data.props.project = readFileSync(join(root, "LICENSE"), "utf8");
-    const bundled = JSON.parse(
-      readFileSync(join(landing, "software-licenses.json"), "utf8"),
-    );
-    data.props.software = bundled.filter(
-      ({ name }) => !name.startsWith("@fontsource-variable/"),
-    );
-    data.props.fonts = [
-      ["Pally", join(landing, "Pally-FFL.txt"), "ITF FFL"],
-      ["Playpen Sans Arabic", join(landing, "Playpen-Sans-Arabic-LICENSE.txt")],
-      ["Fraunces", join(identity, "Fraunces-LICENSE.txt")],
-      ["Amiri", join(identity, "Web/fonts/Amiri-LICENSE.txt")],
-      ["Readex Pro", join(landing, "Readex-Pro-LICENSE.txt")],
-    ].map(([name, path, identifier = "OFL-1.1"]) => ({
-      name,
-      identifier,
-      text: readFileSync(path, "utf8"),
-    }));
-    for (const entry of bundled.filter(({ name }) =>
-      name.startsWith("@fontsource-variable/"),
-    )) {
-      const family = entry.name.split("/")[1];
-      data.props.fonts.push({
-        ...entry,
-        name: family[0].toUpperCase() + family.slice(1),
-      });
-    }
+    data.props = JSON.parse(readFileSync(join(landing, "notices.json"), "utf8"));
   }
   // The lazy editor imports /site.js. Use the identical module URL to share React.
   const shell = workspace.includes(path)
@@ -142,6 +117,7 @@ writeFileSync(
         { src: "/register/?", dest: "/register.html" },
         { handle: "filesystem" },
         { src: "/", dest: "/index.html" },
+        { src: "/(.*)", dest: "/404.html", status: 404 },
       ],
     },
     null,

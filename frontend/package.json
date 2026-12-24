@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && npm run build:landing",
-    "build:landing": "vite build landing --config landing/vite.config.js --base=./ --outDir=../../static/landing --emptyOutDir",
-    "build:static": "tsc --noEmit && npm run build:landing && node build-static.mjs",
+    "build": "tsc --noEmit && npm run build:landing",
+    "build:landing": "vite build landing --config landing/vite.config.js --base=./ --outDir=../../static/landing --emptyOutDir && node build-notices.mjs",
+    "build:static": "npm run build && node build-static.mjs",
     "test": "node tests/journey.mjs",
     "preview:studio": "node preview-studio.mjs"
   },

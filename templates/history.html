@@ -3,5 +3,5 @@
 {% for s in sessions %}
 {% set _ = entries.append(dict(date=s.date, text=s.usr_req, token=s.cht_rr_tk, anxiety=s.anxiety, stress=s.stress, depression=s.depression, risk_level=s.danger)) %}
 {% endfor %}
-{% set props = dict(entries=entries) %}
+{% set props = dict(account=true, staticPreview=true, liveAI=true, entries=entries) %}
 {% include 'shell.html' %}

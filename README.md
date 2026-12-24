@@ -83,13 +83,13 @@ PsychoAI/
 │   ├── login.html            # Login page (email + Google OAuth)
 │   ├── register.html         # Registration page
 │   ├── chat.html             # Chat interface for diary analysis
-│   ├── sittings.html         # User dashboard / settings
+│   ├── shell.html            # Shared Play application shell
 │   ├── history.html          # Session history viewer
-│   ├── api_setup.html        # Gemini API key setup page
 │   ├── admin_login.html      # Admin login
 │   ├── admin_dashboard.html  # Admin dashboard
 │   ├── admin_users.html      # Admin user management
 │   └── 404.html              # Custom 404 page
+├── frontend/landing/         # Play pages, workspace and admin
 ├── static/                   # Static assets (CSS, JS, images)
 ├── requirements.txt          # Python dependencies
 ├── .env                      # Environment variables (not tracked)
@@ -186,6 +186,12 @@ venv/bin/python -c 'from getpass import getpass; from werkzeug.security import g
 Open `/admin-login` in a separate browser profile. Signing in replaces any user session in that browser. Admin sessions expire after 30 minutes. Changing either configured value invalidates existing admin sessions. Five failed password checks in five minutes block further attempts for that address until the window resets. The limiter is local to a single process. Use shared limits across workers before scaling out.
 
 User deletion requires the exact account email and the administrator password. It removes the account and server history, invalidates account access and leaves device-local journals untouched. Search terms appear in URLs, so restrict access to request logs. Run `node tests/admin.mjs` from `frontend` after building the landing bundle to test with an isolated database.
+
+### Local preview ports
+
+The local previews share the admin service running on loopback port 5196. Open `/admin-login` on 5193, 5194, 5195 or 5196. The address stays on the selected port. The admin pages always manage the 5196 database and shared provider configuration. The other previews keep their own journal origins and account data. Browsers share cookies across ports on the same hostname, so signing out of admin on one port also signs out of admin on the others.
+
+For the static preview, `PSYCHOAI_LOCAL_ADMIN=1 npm run preview:studio` in `frontend/` enables the local proxy. The built static site contains no admin backend. For the guest and account previews run `frontend/preview-flask.py` with port 5194 or 5195 from the corresponding private runtime directory using absolute paths to the project interpreter and script. Back up each database outside its runtime directory before replacing a preview service. The admin service must be running for these local proxies to work.
 
 ### Shared AI keys and usage
 

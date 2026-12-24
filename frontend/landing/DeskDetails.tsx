@@ -63,9 +63,15 @@ export function useJournalLinks() {
       href: data.props.staticPreview ? "/write" : "/history",
       label: t("يومياتي", "My journal"),
       icon: BookOpen,
-      current: ["write", "reader", "archive", "templates", "memories"].includes(
-        data.view,
-      ),
+      current: [
+        "write",
+        "reader",
+        "archive",
+        "templates",
+        "memories",
+        "chat",
+        "history",
+      ].includes(data.view),
     },
     ...(data.props.staticPreview
       ? [

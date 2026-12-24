@@ -1,5 +1,5 @@
 {% set view = 'chat' %}
-{% set props = dict(failed=error is defined) %}
+{% set props = dict(account=true, staticPreview=true, liveAI=true, failed=error is defined) %}
 {% if data %}
 {% set _ = props.update(saved=dict(
  date=data.date, text=data.usr_req, anxiety=data.anxiety, stress=data.stress, depression=data.depression,

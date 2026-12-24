@@ -345,7 +345,7 @@ try {
     assert.match(await p.innerText("h1"), /وجدت/);
   }
   await nav("/missing");
-  assert.equal(await p.locator(".cat-code").count(), 0);
+  assert.equal(await p.locator(".cat-code").count(), 1);
   await check("404");
   assert.deepEqual(errors, []);
 } finally {

@@ -731,7 +731,7 @@ function InformationPage() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  catRoute ? (
+  catRoute || data?.view === "404" ? (
     <CatNotFound />
   ) : ["licenses","help","privacy"].includes(data?.view) ? (
     <InformationPage />

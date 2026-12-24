@@ -4,6 +4,8 @@ from datetime import timedelta
 from functools import wraps
 from threading import Lock
 import hashlib
+import json
+from pathlib import Path
 from flask import url_for
 import sqlite3, os, uuid, re, csv, io
 from dotenv import load_dotenv
@@ -189,7 +191,13 @@ def guest_workspace(view=None):
 
 @app.get("/test")
 def test():
-    return render_template("test.html", client_id=GOOGLE_CLIENT_ID)
+    return redirect("/login")
+
+
+@app.get("/licenses")
+def licenses():
+    notices = Path(app.static_folder, "landing", "notices.json")
+    return render_template("shell.html", view="licenses", props=json.loads(notices.read_text()))
 
 
 @app.get("/help")

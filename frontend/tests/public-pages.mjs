@@ -20,13 +20,10 @@ try {
     assert.equal((await p.goto(origin + path)).status(), 200);
   await go("/dashboard");
   await p.click(".language [lang=en]");
-  await p.click(".recent-pages .page-row");
-  await p.waitForSelector(".entry-reader");
-  assert.match(await p.innerText(".entry-reader"), /friend/);
-  await p.click(".archive-links a:first-child");
-  await p.waitForSelector(".archive-row");
-  assert.equal(await p.locator(".archive-row").count(), 6);
-  await p.click('.archive-tabs a[href="/history"]');
+  await p.waitForSelector(".recent-pages");
+  assert.equal(await p.locator(".recent-pages .page-row").count(), 0);
+  await go("/history");
+  assert.equal(await p.locator(".archive-tabs").count(), 0);
   await p.waitForSelector(".archive-empty");
   await p.click("header nav [href='/new-entry']");
   await p.fill(".entry-chat textarea", "Blue hills");
