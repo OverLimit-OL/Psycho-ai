@@ -1,0 +1,38 @@
+/* Keep the old palette opaque behind the circle as the new one spreads. */
+.switching-theme::view-transition {
+  pointer-events: none;
+}
+.switching-theme::view-transition-group(root),
+.switching-theme::view-transition-old(root),
+.switching-theme::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switching-theme::view-transition-new(root) {
+    animation: reveal-theme 530ms cubic-bezier(0.35, 0.08, 0.22, 1) both;
+  }
+  @keyframes reveal-theme {
+    from {
+      clip-path: circle(0 at var(--theme-origin));
+    }
+    to {
+      clip-path: circle(var(--theme-radius) at var(--theme-origin));
+    }
+  }
+  @supports not selector(::view-transition-new(root)) {
+    html,
+    #top,
+    #top header,
+    .workspace {
+      transition:
+        background-color 240ms ease,
+        color 240ms ease;
+    }
+  }
+}
+
+/* The reveal handles the palette change. Avoid a second color fade inside it. */
+.switching-theme :is(a, button) {
+  transition: none !important;
+}

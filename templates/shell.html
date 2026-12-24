@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PsychoAI — يومياتي</title>
+    <script>
+      // Apply the saved palette before the first paint.
+      const root = document.documentElement;
+      let preference;
+      try {
+        preference = localStorage.getItem("psychoai.theme");
+      } catch {}
+      root.dataset.preference = ["light", "dark"].includes(preference)
+        ? preference
+        : "system";
+      root.dataset.theme =
+        root.dataset.preference === "system"
+          ? matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light"
+          : preference;
+    </script>
+    <link rel="icon" href="/static/identity/Web/favicon.ico" />
+    <link
+      rel="apple-touch-icon"
+      href="/static/identity/Web/apple-touch-icon.png"
+    />
+    <link rel="stylesheet" href="/static/identity/tokens.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='landing/site.css') }}">
+  </head>
+  <body>
+    {% if view == "home" and request.args.get("concept") == "play" %}
+    {% include "play_loader.html" %}
+    {% endif %}
+    <div id="root"></div>
+    {% if view != "home" %}
+    <script type="application/json" id="view-data">{{ dict(
+      view=view, csrf=csrf_token(), messages=get_flashed_messages(with_categories=true),
+      name=name|default(''), email=email|default(''), props=props|default({})
+    )|tojson }}</script>
+    {% endif %}
+    <script type="module" src="{{ url_for('static', filename='landing/site.js') }}"></script>
+  </body>
+</html>

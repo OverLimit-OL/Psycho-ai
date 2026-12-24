@@ -1,0 +1,839 @@
+import { SoundButton, SoundProvider } from "./NatureSounds";
+import { readPrompt } from "./moodPrompts";
+import { JournalLinks, AccountMenu } from "./DeskDetails";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import {
+  Globe2,
+  LogOut,
+  Menu,
+  X,
+  ArrowUpRight,
+  Users,
+  Trash2,
+  Eye,
+  EyeOff,
+  KeyRound,
+} from "lucide-react";
+import { ThemePicker, useThemeChoice } from "./ThemePicker";
+import { Context, Data, usePage, Token } from "./model";
+import { Diary, History } from "./Journal";
+import cover from "./journal.webp";
+import "./workspace.css";
+import { LanguagePill } from "./LanguagePill";
+import { Friend } from "./Play";
+import { DeskArt, PasswordHelp } from "./Account";
+import "./auth.css";
+import { Dashboard } from "./Dashboard";
+
+import type { StudioHandle } from "./studio/Studio";
+import { usePreferences } from "./preferences";
+const Preferences = lazy(() => import("./Preferences"));
+const Studio = lazy(() => import("./studio/Studio"));
+
+export function Workspace({ data: initial }: { data: Data }) {
+  const studio = useRef<StudioHandle>(null);
+  const [view, setView] = useState(initial.view);
+  const settings = view === "settings" && !!initial.props.staticPreview;
+  const theme = useThemeChoice();
+  const [prefs, change] = usePreferences();
+  const [section, setSection] = useState(location.search);
+  const data = {
+    ...initial,
+    view,
+    name: (initial.props.staticPreview && prefs.name) || initial.name,
+  };
+  const journal = settings || view === "dashboard" || view === "write";
+  const preview = journal && initial.props.staticPreview;
+
+  useEffect(() => {
+    if (!preview) return;
+    function restore() {
+      if (studio.current?.hasPending()) {
+        history.pushState(null, "", "/write");
+        return;
+      }
+      setSection(location.search);
+      setView(
+        /^\/settings(?:\.html)?\/?$/.test(location.pathname)
+          ? "settings"
+          : /^\/write(?:\.html)?\/?$/.test(location.pathname)
+            ? "write"
+            : "dashboard",
+      );
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [preview]);
+  const [en, setEn] = useState(() => {
+    try {
+      return localStorage.getItem("psychoai.lang") === "en";
+    } catch {
+      return false;
+    }
+  });
+  const lang = en ? "en" : "ar";
+  const t = (ar: string, english: string) => (en ? english : ar);
+  const [open, setOpen] = useState(false);
+
+  const demoDialog = useRef<HTMLDialogElement>(null);
+
+  const admin = view.startsWith("admin_");
+  const auth = ["register", "login", "admin_login", "test"].includes(view);
+  const playfulAuth = view === "register" || view === "login";
+  const playful = playfulAuth || journal;
+  const publicPage = auth || view === "404";
+  const links = admin
+    ? [
+        ["/admin-dashboard", t("نظرة عامة", "Overview")],
+        ["/admin-users", t("المستخدمون", "Users")],
+      ]
+    : [
+        ["/dashboard", t("الرئيسية", "Home")],
+        ["/n/chat", t("تدوينة جديدة", "New entry")],
+        ["/history", t("يومياتي", "History")],
+        ["/settings", t("الإعدادات", "Settings")],
+      ];
+  const items = (
+    <>
+      {links.map(([url, label]) => (
+        <a
+          key={url}
+          href={url}
+          aria-current={location.pathname === url ? "page" : undefined}
+        >
+          {label}
+        </a>
+      ))}
+      <a href={admin ? "/admin-logout" : "/logout"}>
+        <LogOut size={17} />
+        {t("خروج", "Sign out")}
+      </a>
+    </>
+  );
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = en ? "ltr" : "rtl";
+    document.title = settings
+      ? t("الإعدادات", "Settings") + " · PsychoAI"
+      : view === "write"
+        ? t("يومياتي", "My journal") + " · PsychoAI"
+        : (document
+            .querySelector(".workspace h1")
+            ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
+    try {
+      localStorage.setItem("psychoai.lang", lang);
+    } catch {}
+  }, [lang, view]);
+  return (
+    <Context.Provider value={{ data, t, lang }}>
+      <div
+        id={playful ? "top" : undefined}
+        onClickCapture={
+          preview
+            ? (event) => {
+                const link = (event.target as Element).closest("a");
+                if (
+                  !link ||
+                  link.closest(".studio") ||
+                  link.pathname === "/" ||
+                  link.origin !== location.origin
+                )
+                  return;
+                const writing =
+                  link.pathname === "/n/chat" || link.pathname === "/write";
+                const configuring = link.pathname === "/settings";
+                if (configuring || writing || link.pathname === "/dashboard") {
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  if (studio.current?.hasPending()) return;
+                  const target = configuring
+                    ? "settings"
+                    : writing
+                      ? "write"
+                      : "dashboard";
+                  const url = configuring
+                    ? link.pathname + link.search
+                    : writing
+                      ? link.hash
+                        ? "/write" + link.hash
+                        : link.pathname === "/write"
+                          ? link.pathname + link.search
+                          : "/write?new=1"
+                      : "/dashboard";
+                  if (view === target && writing) {
+                    if (link.search) studio.current?.newEntry();
+                    else studio.current?.showTimeline();
+                  }
+                  if (
+                    view !== target ||
+                    (configuring && link.search !== section)
+                  ) {
+                    setSection(link.search);
+                    history.pushState(null, "", url);
+                    setView(target);
+                  }
+                  window.scrollTo(0, 0);
+                  return;
+                }
+                if (link.pathname === "/logout") {
+                  location.assign("/login");
+                  return;
+                }
+                demoDialog.current?.showModal();
+              }
+            : undefined
+        }
+        className={
+          playfulAuth
+            ? "workspace play account"
+            : journal
+              ? settings
+                ? "play journal-home settings-home"
+                : view === "write"
+                  ? "play journal-home"
+                  : "workspace play journal-home"
+              : "workspace"
+        }
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+        }}
+      >
+        <SoundProvider enabled={!!preview}>
+          <header dir={playful ? "ltr" : undefined}>
+            {playful ? (
+              <a className="play-brand" href="/?concept=play" dir="ltr">
+                <img src="/static/identity/symbol-ink.svg" alt="" />
+                PsychoAI
+              </a>
+            ) : (
+              <a href="/">
+                <img
+                  src="/static/identity/logo-ink.svg"
+                  className="logo"
+                  alt="PsychoAI"
+                />
+              </a>
+            )}
+            {!publicPage && <nav>{journal ? <JournalLinks /> : items}</nav>}
+            <div className="actions">
+              {playful ? (
+                <LanguagePill english={en} setLanguage={setEn} />
+              ) : (
+                <button
+                  lang={en ? "ar" : "en"}
+                  onClick={() => {
+                    setOpen(false);
+                    setEn(!en);
+                  }}
+                >
+                  <Globe2 size={17} />
+                  {t("English", "العربية")}
+                </button>
+              )}
+              {preview && <SoundButton />}
+              <ThemePicker
+                control={theme}
+                lang={lang}
+                onOpen={() => setOpen(false)}
+              />
+              {journal ? (
+                <AccountMenu picture={preview ? prefs.picture : null} />
+              ) : (
+                !publicPage && (
+                  <button
+                    className="menu"
+                    aria-label={t("القائمة", "Menu")}
+                    aria-expanded={open}
+                    onClick={() => setOpen(!open)}
+                  >
+                    {open ? <X /> : <Menu />}
+                  </button>
+                )
+              )}
+            </div>
+            {open && <nav className="drawer">{items}</nav>}
+          </header>
+          {preview && (
+            <dialog
+              ref={demoDialog}
+              className="range-dialog"
+              dir={en ? "ltr" : "rtl"}
+              aria-label={t("معاينة", "Preview")}
+            >
+              <p>
+                {t(
+                  "هذه معاينة للوحة اليوميات ببيانات تجريبية. هذه الميزة متاحة في التطبيق الكامل فقط.",
+                  "This dashboard uses sample entries. This action is only available in the full app.",
+                )}
+              </p>
+              <button type="submit" onClick={() => demoDialog.current?.close()}>
+                {t("العودة", "Back")}
+              </button>
+            </dialog>
+          )}
+          {!playfulAuth && <Messages />}
+          {auth ? (
+            <Auth playful={playfulAuth} />
+          ) : settings ? (
+            <Suspense fallback={null}>
+              <Preferences
+                section={section}
+                navigate={(search) => {
+                  history.replaceState(null, "", "/settings" + search);
+                  setSection(search);
+                }}
+                prefs={prefs}
+                change={change}
+                theme={theme}
+                setEnglish={setEn}
+              />
+            </Suspense>
+          ) : view === "write" ? (
+            <Suspense fallback={null}>
+              <Studio ref={studio} />
+            </Suspense>
+          ) : view === "dashboard" ? (
+            <Dashboard />
+          ) : (
+            <main className="desk">
+              {view === "404" ? (
+                <div className="quiet">
+                  <h1>404</h1>
+                  <p>
+                    {t(
+                      "هذه الصفحة غير موجودة.",
+                      "This page could not be found.",
+                    )}
+                  </p>
+                  <a className="start" href="/">
+                    {t("الرئيسية", "Back home")}
+                  </a>
+                </div>
+              ) : admin ? (
+                <Admin />
+              ) : view === "history" ? (
+                <History />
+              ) : view === "chat" ? (
+                <Diary />
+              ) : view === "api_setup" ? (
+                <Setup />
+              ) : (
+                <Settings />
+              )}
+            </main>
+          )}
+        </SoundProvider>
+      </div>
+    </Context.Provider>
+  );
+}
+
+function Messages() {
+  const { data, t } = usePage();
+  const messages: Record<string, [string, string]> = {
+    "Account Created Successfully": ["تم إنشاء الحساب.", "Account created."],
+    "Account Log-in Successfully": ["تم تسجيل الدخول.", "Signed in."],
+    "Profile updated successfully": ["حُفظت التغييرات.", "Profile saved."],
+    "This email already exists": [
+      "البريد مستخدم بالفعل.",
+      "Email already in use.",
+    ],
+    "This name already exists": [
+      "الاسم مستخدم بالفعل.",
+      "Name already in use.",
+    ],
+    "Name must contain letters only": [
+      "استخدم الحروف الإنجليزية والمسافات فقط.",
+      "Use English letters and spaces.",
+    ],
+    "Name must be at least 3 characters": [
+      "اكتب ثلاثة أحرف على الأقل.",
+      "Enter at least three letters.",
+    ],
+    "Invalid email format": [
+      "تأكّد من عنوان البريد.",
+      "Check your email address.",
+    ],
+    "Can't Find This Email": [
+      "تأكّد من البريد وكلمة المرور.",
+      "Check your email and password.",
+    ],
+    "Passwodrd or Email is incorrect": [
+      "تأكّد من البريد وكلمة المرور.",
+      "Check your email and password.",
+    ],
+    "Please Log-in With Google Instead": [
+      "استخدم حساب Google للدخول.",
+      "Please sign in with Google.",
+    ],
+    "تم حفظ مفتاح API بنجاح!": ["تم حفظ مفتاح API.", "API key saved."],
+    "بيانات تسجيل الدخول غير صحيحة": [
+      "بيانات تسجيل الدخول غير صحيحة.",
+      "Check your sign-in details.",
+    ],
+    "User deleted successfully": ["حُذف المستخدم.", "User deleted."],
+  };
+  return (
+    <>
+      {data.messages.map(([kind, msg], i) => (
+        <div key={i} role="status" className={"notice " + kind}>
+          {messages[msg]
+            ? t(...messages[msg])
+            : msg.startsWith("Password must")
+              ? t(
+                  "راجع متطلبات كلمة المرور.",
+                  "Check the password requirements.",
+                )
+              : kind === "success" || kind === "info"
+                ? t("تمت العملية.", "Done.")
+                : t(
+                    "تعذّر إتمام الطلب. راجع البيانات وحاول مجددًا.",
+                    "Could not complete the request. Check your details and try again.",
+                  )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+type GoogleID = {
+  initialize: (config: {
+    client_id: string;
+    callback: (response: { credential: string }) => void;
+  }) => void;
+  renderButton: (node: HTMLElement, config: Record<string, string>) => void;
+};
+function Google({ client, register }: { client: string; register: boolean }) {
+  const { t, lang } = usePage();
+  const host = useRef<HTMLDivElement>(null);
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    const node = host.current!;
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.onerror = () => fail(true);
+    script.onload = () => {
+      const id = (
+        window as Window & { google?: { accounts: { id: GoogleID } } }
+      ).google?.accounts.id;
+      if (!id) {
+        fail(true);
+        return;
+      }
+      id.initialize({
+        client_id: client,
+        callback: async ({ credential }) => {
+          try {
+            const res = await fetch(
+              register ? "/google-register" : "/google-login",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ credential }),
+              },
+            );
+            if (!(await res.json()).success) throw Error();
+            location.assign("/dashboard");
+          } catch {
+            fail(true);
+          }
+        },
+      });
+      id.renderButton(node, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        locale: lang,
+        text: register ? "signup_with" : "signin_with",
+      });
+    };
+    document.head.append(script);
+    return () => {
+      script.remove();
+      script.onload = null;
+      node.replaceChildren();
+    };
+  }, [client, register, lang]);
+  return (
+    <>
+      <div className="google" ref={host} />
+      {failed && (
+        <small role="alert">
+          {t("تعذّر الاتصال بخدمة Google.", "Google sign-in unavailable.")}
+        </small>
+      )}
+    </>
+  );
+}
+function Secret({
+  api = false,
+  register = false,
+}: {
+  api?: boolean;
+  register?: boolean;
+}) {
+  const { t, data, lang } = usePage();
+  const account = data.view === "login" || data.view === "register";
+  const [show, set] = useState(false);
+  return (
+    <label>
+      {api
+        ? t("مفتاح Gemini API", "Gemini API key")
+        : t("كلمة المرور", "Password")}
+      <span className="secret">
+        <input
+          required
+          dir={account && lang === "ar" ? "rtl" : "ltr"}
+          placeholder={account ? "••••••••" : undefined}
+          aria-describedby={register ? "password-guide" : undefined}
+          type={show ? "text" : "password"}
+          name={api ? "api_key" : "password"}
+          autoComplete={
+            api ? "off" : register ? "new-password" : "current-password"
+          }
+          minLength={api ? 10 : register ? 8 : undefined}
+        />
+        <button
+          type="button"
+          aria-label={show ? t("إخفاء", "Hide") : t("إظهار", "Show")}
+          onClick={() => set(!show)}
+        >
+          {show ? <EyeOff size={19} /> : <Eye size={19} />}
+        </button>
+      </span>
+    </label>
+  );
+}
+function Name() {
+  const { data, t, lang } = usePage();
+  return (
+    <label>
+      {t("الاسم بحروف إنجليزية", "Full name in English letters")}
+      <input
+        name="name"
+        required
+        autoComplete="name"
+        dir={
+          data.view === "register" ? (lang === "ar" ? "rtl" : "ltr") : undefined
+        }
+        placeholder={data.view === "register" ? "Alex Morgan" : undefined}
+        defaultValue={data.name}
+        minLength={3}
+        pattern="[a-zA-Z ]+"
+      />
+    </label>
+  );
+}
+function Email() {
+  const { data, t, lang } = usePage();
+  const account = data.view === "login" || data.view === "register";
+  return (
+    <label>
+      {t("البريد الإلكتروني", "Email")}
+      <input
+        name="email"
+        required
+        autoComplete="email"
+        dir={account && lang === "ar" ? "rtl" : "ltr"}
+        placeholder={account ? "name@example.com" : undefined}
+        type="email"
+        defaultValue={data.email}
+      />
+    </label>
+  );
+}
+function WelcomeFriends() {
+  return (
+    <div className="welcome-friends" dir="ltr" aria-hidden="true">
+      <Friend account i={2} />
+      <Friend account i={4} />
+      <Friend account i={3} />
+    </div>
+  );
+}
+function Auth({ playful }: { playful: boolean }) {
+  const { data, t, lang } = usePage();
+  const register = data.view === "register",
+    admin = data.view === "admin_login";
+  const [previewSubmitted, setPreviewSubmitted] = useState(false);
+  const title = register
+    ? t("أنشئ حسابك", "Create an account")
+    : admin
+      ? t("دخول الإدارة", "Admin sign in")
+      : t("أهلًا بعودتك", "Welcome back");
+  return (
+    <main className="auth">
+      <div
+        className="authBody"
+        dir={playful ? (lang === "ar" ? "rtl" : "ltr") : undefined}
+      >
+        {playful && <DeskArt />}
+        {playful && <WelcomeFriends />}
+        <h1>{title}</h1>
+        {playful && <Messages />}
+        {data.props.staticPreview && (
+          <div className="notice" role="status">
+            {previewSubmitted
+              ? t(
+                  "لم تُرسل أي بيانات. تسجيل الدخول وإنشاء الحساب غير متاحين في المعاينة.",
+                  "Nothing was sent. Sign-in and registration are unavailable in this preview.",
+                )
+              : t(
+                  "معاينة فقط. استخدم بيانات تجريبية.",
+                  "Preview only. Use sample details.",
+                )}{" "}
+            <a href="/dashboard" className="under">
+              {t("جرّب لوحة اليوميات", "Explore demo dashboard")}
+            </a>
+          </div>
+        )}
+        <form
+          onSubmit={
+            data.props.staticPreview
+              ? (event) => {
+                  event.preventDefault();
+                  setPreviewSubmitted(true);
+                }
+              : undefined
+          }
+          className="stack"
+          action={admin ? "/admin-login" : register ? "/register" : "/login"}
+          method="post"
+        >
+          <Token />
+          {register && <Name />}
+          <Email />
+          <Secret register={register} />
+          {register ? (
+            <>
+              <small id="password-guide">
+                {t(
+                  "8 أحرف على الأقل، تشمل حرفًا إنجليزيًا كبيرًا ورقمًا ورمزًا مثل",
+                  "8+ characters with a capital letter, digit and symbol like",
+                )}{" "}
+                <bdi dir="ltr">@ # $ !</bdi>
+              </small>
+              <label className="inline">
+                <input required name="terms" type="checkbox" />
+                <span>
+                  {t("قرأتُ", "I’ve read the")}{" "}
+                  <a
+                    className="under"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={playful ? "/?concept=play#data" : "/#data"}
+                  >
+                    {t(
+                      "توضيح استخدام البيانات وحدود التحليل",
+                      "data use and analysis limitations",
+                    )}
+                  </a>
+                </span>
+              </label>
+            </>
+          ) : playful ? (
+            <PasswordHelp />
+          ) : (
+            !admin && (
+              <label className="inline">
+                <input name="remember" type="checkbox" />
+                {t("تذكّرني على هذا الجهاز", "Remember me on this device")}
+              </label>
+            )
+          )}
+          <button className="start">
+            {register
+              ? t("إنشاء الحساب", "Create account")
+              : t("تسجيل الدخول", "Sign in")}
+          </button>
+        </form>
+        {!admin && data.props.client && (
+          <Google client={data.props.client} register={register} />
+        )}
+        {!admin && (
+          <a className="under" href={register ? "/login" : "/register"}>
+            {register
+              ? t("لديك حساب؟ سجّل الدخول", "Already registered? Sign in")
+              : t("جديد هنا؟ أنشئ حسابًا", "New here? Create an account")}
+          </a>
+        )}
+      </div>
+      {!playful && (
+        <div className="binding">
+          <img src={cover} alt="" />
+        </div>
+      )}
+    </main>
+  );
+}
+function Setup() {
+  const { t } = usePage();
+  return (
+    <div className="split">
+      <div>
+        <KeyRound />
+        <h1>{t("اربط يومياتك بـ Gemini", "Connect to Gemini")}</h1>
+        <p>
+          {t(
+            "تحتاج إلى مفتاحك الشخصي للتحليل. يُحفظ المفتاح مشفّرًا، ويمكنك استبداله هنا.",
+            "Analysis uses your own API key. It’s stored encrypted. Saving a new key replaces the current one.",
+          )}
+        </p>
+        <a
+          className="under"
+          target="_blank"
+          rel="noreferrer"
+          href="https://aistudio.google.com/apikey"
+        >
+          {t(
+            "احصل على مفتاح من Google AI Studio",
+            "Get a key from Google AI Studio",
+          )}
+          <ArrowUpRight size={17} />
+        </a>
+      </div>
+      <form
+        method="post"
+        className="sheet stack"
+        action={
+          "/setup-api-key" + (readPrompt(location.hash) ? location.hash : "")
+        }
+      >
+        <Token />
+        <Secret api />
+        <button className="start">
+          {t("حفظ وبدء الكتابة", "Save and start writing")}
+        </button>
+        <a href="/dashboard">{t("العودة", "Back to dashboard")}</a>
+      </form>
+    </div>
+  );
+}
+function Delete({ action, name }: { action: string; name: string }) {
+  const { t } = usePage();
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button
+        className="danger"
+        aria-label={t("حذف حساب ", "Delete account ") + name}
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Trash2 size={18} />
+        {t("حذف", "Delete")}
+      </button>
+      <dialog ref={dialog} aria-label={t("تأكيد الحذف", "Confirm deletion")}>
+        <h2>{t("حذف الحساب؟", "Delete account?")}</h2>
+        <p>
+          <bdi>{name}</bdi> —{" "}
+          {t(
+            "سيُحذف الحساب وجميع التدوينات نهائيًا.",
+            "The account and all its entries will be permanently deleted.",
+          )}
+        </p>
+        <form method="post" action={action} className="row">
+          <Token />
+          <button type="button" onClick={() => dialog.current?.close()}>
+            {t("إلغاء", "Cancel")}
+          </button>
+          <button className="danger">
+            {t("تأكيد الحذف", "Delete permanently")}
+          </button>
+        </form>
+      </dialog>
+    </>
+  );
+}
+function Settings() {
+  const { data, t } = usePage();
+  return (
+    <div className="split">
+      <div>
+        <h1>{t("إعدادات الحساب", "Account settings")}</h1>
+        <a className="under" href="/setup-api-key">
+          <KeyRound size={18} />
+          {t("تغيير مفتاح Gemini", "Replace Gemini key")}
+        </a>
+      </div>
+      <div className="stack">
+        <form action="/edit" method="post" className="sheet stack">
+          <Token />
+          <Name />
+          <Email />
+          <button className="start">
+            {t("حفظ التغييرات", "Save changes")}
+          </button>
+        </form>
+        <div className="line">
+          <span>
+            {t("حذف الحساب وسجلّ اليوميات", "Delete account and journal")}
+          </span>
+          <Delete action="/delete-ac" name={data.name} />
+        </div>
+      </div>
+    </div>
+  );
+}
+function Admin() {
+  const {
+    data: { view, props },
+    t,
+  } = usePage();
+  const list = view === "admin_users";
+  return (
+    <>
+      <h1>{list ? t("المستخدمون", "Users") : t("نظرة عامة", "Overview")}</h1>
+      {list ? (
+        <form action="/admin-users" className="line">
+          <input
+            aria-label={t("بحث", "Search")}
+            name="q"
+            defaultValue={props.query}
+            placeholder={t("الاسم أو البريد", "Name or email")}
+          />
+          <button className="start">{t("بحث", "Search")}</button>
+          {props.query && <a href="/admin-users">{t("مسح", "Clear")}</a>}
+        </form>
+      ) : (
+        <div className="shortcuts">
+          <span>
+            {props.count} {t("مستخدم", "users")}
+          </span>
+          <span>
+            {props.total} {t("تدوينة", "entries")}
+          </span>
+          <a href="/admin-users">
+            <Users />
+            {t("إدارة المستخدمين", "Manage users")}
+          </a>
+        </div>
+      )}
+      {props.people?.length ? (
+        props.people.map(({ name, email, id, method }) => (
+          <div className="line" key={email}>
+            <div>
+              <bdi>{name}</bdi>
+              <small dir="ltr">{email}</small>
+            </div>
+            {id && (
+              <>
+                <span>
+                  {method === "google" ? "Google" : t("كلمة مرور", "Password")}
+                </span>
+                <Delete action={"/admin-delete-user/" + id} name={name} />
+              </>
+            )}
+          </div>
+        ))
+      ) : (
+        <p>{t("لا توجد نتائج.", "No users found.")}</p>
+      )}
+    </>
+  );
+}

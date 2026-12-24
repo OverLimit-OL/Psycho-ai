@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PsychoAI — يومياتي</title>
+    <script>
+      // Apply the saved palette before the first paint.
+      const root = document.documentElement;
+      let preference;
+      try {
+        preference = localStorage.getItem("psychoai.theme");
+        const saved = JSON.parse(localStorage.getItem("psychoai.preview.preferences.v1") || "{}");
+        root.dataset.color = saved?.color || "periwinkle";
+      } catch {}
+      root.dataset.preference = ["light", "dark"].includes(preference)
+        ? preference
+        : "system";
+      root.dataset.theme =
+        root.dataset.preference === "system"
+          ? matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light"
+          : preference;
+    </script>
+    <link rel="icon" href="/static/identity/Web/favicon.ico" />
+    <link
+      rel="apple-touch-icon"
+      href="/static/identity/Web/apple-touch-icon.png"
+    />
+    <link rel="stylesheet" href="/static/identity/tokens.css" />
+    <script type="module" crossorigin src="./site.js"></script>
+    <link rel="stylesheet" crossorigin href="./site.css">
+  </head>
+  <body>
+    <style>
+  #journal-intro {
+    --sky: #fffcf6;
+    --type: #272345;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: var(--sky);
+    color: var(--type);
+    transition: opacity 0.32s ease;
+  }
+  [data-theme="dark"] #journal-intro {
+    --sky: #16142b;
+    --type: #f7f3ff;
+  }
+  html:has(#journal-intro:not([hidden], .leaving)) {
+    overflow: hidden;
+  }
+  #journal-intro[hidden] {
+    display: none;
+  }
+  #journal-intro.leaving {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #journal-intro .scene {
+    text-align: center;
+    transition:
+      transform 0.34s ease,
+      opacity 0.23s ease;
+  }
+  #journal-intro.leaving .scene {
+    transform: translateY(-12px) scale(0.97);
+    opacity: 0;
+  }
+  #journal-intro svg {
+    display: block;
+    width: clamp(180px, 32vw, 252px);
+    height: auto;
+  }
+  #journal-intro strong {
+    display: block;
+    font:
+      700 34px/1.2 Pally,
+      system-ui,
+      sans-serif;
+    letter-spacing: -0.04em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #journal-intro .sun {
+      animation: journal-rise 0.78s cubic-bezier(0.23, 0.85, 0.3, 1.19) both;
+    }
+    #journal-intro .rays {
+      animation: journal-rays 0.42s 0.48s ease-out backwards;
+    }
+    #journal-intro .page {
+      transform-origin: 120px 125px;
+      animation: journal-turn 1.36s 0.12s ease-in-out infinite;
+    }
+    #journal-intro .page + .page {
+      animation-delay: 0.31s;
+    }
+    #journal-intro .eyes {
+      transform-origin: 120px 72px;
+      animation: journal-blink 2.9s 0.32s infinite;
+    }
+    #journal-intro strong {
+      animation: journal-name 0.45s 0.1s ease-out backwards;
+    }
+    #journal-intro.returning .sun {
+      animation: none;
+    }
+    html:has(#journal-intro:not([hidden], .leaving)) .friends .buddy {
+      animation-play-state: paused;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #journal-intro,
+    #journal-intro .scene {
+      transition: none;
+    }
+  }
+  @keyframes journal-rise {
+    from {
+      transform: translateY(52px);
+      opacity: 0;
+    }
+    45% {
+      opacity: 1;
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes journal-blink {
+    0%,
+    17%,
+    23%,
+    100% {
+      transform: scaleY(1);
+    }
+    20% {
+      transform: scaleY(0.12);
+    }
+  }
+  @keyframes journal-rays {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes journal-turn {
+    0% {
+      transform: scaleX(1) skewY(0);
+      opacity: 0;
+    }
+    8% {
+      opacity: 1;
+    }
+    30% {
+      transform: scaleX(0.05) skewY(-16deg);
+    }
+    59% {
+      transform: scaleX(-1);
+      opacity: 1;
+    }
+    64%,
+    100% {
+      transform: scaleX(-1);
+      opacity: 0;
+    }
+  }
+  @keyframes journal-name {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+</style>
+<div id="journal-intro" hidden role="status" aria-live="polite">
+  <div class="scene" aria-hidden="true" dir="ltr">
+    <svg
+      viewBox="0 0 240 194"
+      fill="none"
+      stroke="#292443"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="3.6"
+    >
+      <ellipse
+        cx="120"
+        cy="170"
+        rx="76"
+        ry="6"
+        fill="#9488cf"
+        stroke="none"
+        opacity=".24"
+      />
+      <g class="sun">
+        <g class="rays" stroke="#f1aa48" stroke-width="5">
+          <path
+            d="M120 9v10m-31 0 5 8m-29 14 10 5m-21 24h12m85-51-5 8m29 14-10 5m21 24h-12"
+          />
+        </g>
+        <circle cx="120" cy="74" r="43" fill="#ffdb74" />
+        <g class="eyes" stroke-width="5"><path d="M103 68v5m34-5v5" /></g>
+        <path d="M113 76q7 10 14 0" />
+        <path d="M92 80h6m44 0h6" stroke="#f49a75" stroke-width="6" />
+      </g>
+      <path
+        d="M40 93q-7-2-7 6v48q0 8 8 8 45-6 71 9h16q26-15 71-9 8 0 8-8V99q0-8-7-6-40-9-80 12-40-21-80-12Z"
+        fill="#a599ff"
+      />
+      <path
+        d="M44 83q43-6 76 17 33-23 76-17v62q-39-6-76 11-37-17-76-11Z"
+        fill="#eeeaff"
+      />
+      <path d="M120 100v55" />
+      <path
+        d="M51 81q37-4 69 19 32-23 69-19v56q-39-4-69 18-30-22-69-18Z"
+        fill="#fffaf0"
+      />
+      <path d="M120 100v54" />
+      <path
+        d="M65 99q23 0 39 11m-39 3q21 0 36 9m74-23q-23 0-39 11m39 3q-21 0-36 9"
+        stroke="#cec4e7"
+        stroke-width="3"
+      />
+      <path d="M155 142v21l7-5 7 5v-23" fill="#fd9c88" stroke-width="3" />
+      <path
+        class="page"
+        d="M120 100q28-28 65-26v62q-34-1-65 19Z"
+        fill="#e4ddff"
+        stroke-width="3"
+      />
+      <path
+        class="page"
+        d="M120 100q28-28 65-26v62q-34-1-65 19Z"
+        fill="#fffaf0"
+        stroke-width="3"
+      />
+    </svg>
+    <strong>PsychoAI</strong>
+  </div>
+</div>
+<script>
+  (() => {
+    const intro = document.getElementById("journal-intro");
+    const query = new URLSearchParams(location.search);
+    if (location.pathname !== "/" || query.get("concept") !== "play") {
+      intro.remove();
+      return;
+    }
+    let english = false;
+    try {
+      english = localStorage.getItem("psychoai.lang") === "en";
+      if (sessionStorage.getItem("psychoai.visited") && !query.has("intro"))
+        intro.classList.add("returning");
+    } catch {}
+    intro.lang = english ? "en" : "ar";
+    intro.setAttribute(
+      "aria-label",
+      english ? "Loading PsychoAI" : "جارٍ تحميل يومياتك",
+    );
+    intro.hidden = false;
+    // Keep recovery available even when the application script never arrives.
+    const offerReload = () => {
+      if (!intro.isConnected || intro.querySelector("a")) return;
+      const retry = document.createElement("a");
+      retry.href = location.href;
+      retry.onclick = (event) => {
+        event.preventDefault();
+        location.reload();
+      };
+      retry.textContent = english ? "Retry loading" : "إعادة المحاولة";
+      retry.style.cssText =
+        "position:absolute;bottom:10%;text-decoration:underline";
+      intro.append(retry);
+    };
+    intro.addEventListener("loadfailed", offerReload, { once: true });
+    setTimeout(offerReload, 10000);
+  })();
+</script>
+<div id="root"></div>
+  </body>
+</html>

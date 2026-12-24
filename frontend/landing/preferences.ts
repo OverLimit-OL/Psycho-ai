@@ -1,0 +1,125 @@
+import { useEffect, useSyncExternalStore } from "react";
+export type Exchange = { user: string; assistant: string };
+export type Hex = `#${string}`;
+export type Picture = number | string | null;
+export type Options = {
+  fallingLeaves: boolean;
+  picture: Picture;
+  customColors: Hex[];
+  color: "periwinkle" | "ocean" | "sage" | "rose" | "apricot" | "device" | Hex;
+  name: string;
+  provider: "shared" | "backup" | "personal";
+  keySaved: boolean;
+  continuous: boolean;
+  tone: "listener" | "questions" | "practical";
+  day: string;
+  left: number;
+};
+export type Change = (update: Partial<Options>) => boolean;
+const key = "psychoai.preview.preferences.v1";
+const today = () => new Date().toDateString();
+const defaults: Options = {
+  fallingLeaves: true,
+  picture: null,
+  color: "periwinkle",
+  customColors: [],
+  name: "",
+  provider: "shared",
+  keySaved: false,
+  continuous: true,
+  tone: "listener",
+  day: today(),
+  left: 8,
+};
+function read(): Options {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(key) || "{}") };
+  } catch {
+    return defaults;
+  }
+}
+export function parseColor(text: string): Hex | null {
+  const hex = text.trim().replace(/^#/, "").toUpperCase();
+  if (!/^(?:[0-9A-F]{3}|[0-9A-F]{6})$/.test(hex)) return null;
+  return `#${hex.length === 3 ? hex.replace(/./g, "$&$&") : hex}`;
+}
+
+let state = read();
+export function applyColor(color: Options["color"] = state.color) {
+  const root = document.documentElement;
+  const hex = parseColor(color);
+  if (!hex) {
+    root.dataset.color = color;
+    return;
+  }
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  // Preserve the hue while keeping controls readable against light and dark surfaces.
+  const pale = rgb.map((v) => Math.round(159 + v * 0.375));
+  const deep = rgb.map((v) => Math.round(17 + v * 0.31));
+  const night = rgb.map((v) => Math.round(20 + v * 0.115));
+  root.style.setProperty("--custom-pale", pale.join(", "));
+  root.style.setProperty("--custom-deep", `rgb(${deep})`);
+  root.style.setProperty("--custom-night", `rgb(${night})`);
+  root.style.setProperty("--custom-source", hex);
+  root.dataset.color = "custom";
+}
+applyColor();
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function publish(next: Options) {
+  state = next;
+  applyColor();
+  listeners.forEach((fn) => fn());
+}
+function change(update: Partial<Options>) {
+  const next = { ...state, ...update };
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    if ("picture" in update) return false;
+  }
+  publish(next);
+  return true;
+}
+function reset() {
+  if (state.day !== today()) change({ day: today(), left: 10 });
+}
+export function usePreferences() {
+  const prefs = useSyncExternalStore(subscribe, () => state);
+  useEffect(() => {
+    function sync(e: StorageEvent) {
+      if (e.key === key) {
+        publish(read());
+        reset();
+      }
+    }
+    reset();
+    const timer = setInterval(reset, 15000);
+    window.addEventListener("storage", sync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  return [prefs, change] as const;
+}
+export function engine(p: Options) {
+  return p.provider === "personal" && !p.keySaved ? "shared" : p.provider;
+}
+// Local preview boundary. A connected service must own quota and key validation.
+export function spend() {
+  reset();
+  if (engine(state) === "personal") return true;
+  if (state.left <= 0) return false;
+  change({ left: state.left - 1 });
+  return true;
+}
+export async function testKey(value: string) {
+  await new Promise((resolve) => setTimeout(resolve, 680));
+  return /^AIza[\w-]{20,}$/.test(value);
+}

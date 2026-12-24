@@ -1,0 +1,400 @@
+/* A single canvas, with the form kept in the same place across languages. */
+#top.account {
+  direction: ltr;
+  --bg-canvas: #faf9f6;
+  --button-bg: var(--brand-ink);
+  --button-fg: white;
+  --peek: clamp(78px, 11svh, 114px);
+  --stroke: color-mix(in srgb, var(--text-primary) 28%, transparent);
+  --page-width: 444px;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
+}
+[data-theme="dark"] #top.account {
+  --bg-canvas: #121024;
+  --button-bg: var(--brand-periwinkle);
+  --button-fg: var(--brand-ink);
+}
+#top.account header {
+  position: relative;
+  inset-block-start: auto;
+  width: min(94%, 1040px);
+  flex: none;
+  direction: ltr;
+}
+#top.account .auth {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, var(--page-width));
+  min-height: 0;
+  padding: calc(var(--peek) + 24px) 16px 46px;
+  place-content: center;
+  direction: ltr;
+  isolation: isolate;
+}
+.account .authBody {
+  position: relative;
+  width: 100%;
+  padding: 30px 32px;
+  margin: 0;
+  text-align: start;
+  border-radius: 24px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 20px 50px rgba(30, 27, 58, 0.08),
+    0 4px 14px rgba(30, 27, 58, 0.04);
+}
+.account .welcome-friends {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.account .welcome-friends .friend {
+  position: absolute;
+  width: min(var(--peek), 29%);
+  bottom: 99%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  transition:
+    transform 0.35s ease,
+    opacity 0.23s;
+}
+.account .welcome-friends .friend:first-child {
+  transform: translateX(-151%);
+}
+.account .welcome-friends .friend:last-child {
+  transform: translateX(51%);
+}
+.account .welcome-friends .friend:nth-child(2) {
+  width: min(calc(var(--peek) * 1.12), 32%);
+}
+.account .friend > ellipse {
+  opacity: 0.16;
+}
+.welcome-friends :is(.eyes-open, .eyes-shut) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.welcome-friends .eyes-shut {
+  opacity: 0;
+  transform: scaleX(0.6);
+}
+.authBody:has(.secret:focus-within, .secret input[type="text"]) .eyes-open {
+  transform: scaleY(0.01);
+  opacity: 0;
+}
+.authBody:has(.secret:focus-within, .secret input[type="text"]) .eyes-shut {
+  transform: scaleX(1);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-friends :is(.eyes-open, .eyes-shut) {
+    transition:
+      transform 150ms ease,
+      opacity 100ms ease;
+  }
+}
+#top.account h1 {
+  --heading: clamp(27px, 6vw, 36px);
+  text-align: center;
+  margin: 0 0 19px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+#top.account h1:lang(ar) {
+  line-height: 1.4;
+  font-size: var(--heading);
+}
+.account .notice,
+.account .password-help {
+  border-radius: 13px;
+  padding: 10px 14px;
+  background: var(--faint);
+}
+.account .notice {
+  margin-block-end: 14px;
+}
+.account .password-help[hidden] {
+  display: none;
+}
+.account .stack {
+  gap: 16px;
+}
+.account .stack label {
+  font-weight: 550;
+  gap: 6px;
+}
+.account .stack input:not([type="checkbox"]) {
+  font: 450 16px/1.5 var(--round) !important;
+  padding: 10px 15px;
+  text-align: start;
+  border-radius: 15px;
+  border: 1px solid var(--stroke);
+  background: color-mix(in srgb, var(--bg-surface) 63%, var(--bg-canvas));
+  height: 48px;
+}
+.account .stack input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.72;
+}
+.account .stack input:not([type="checkbox"]):focus {
+  outline: 3px solid var(--brand-periwinkle);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.account .stack .secret input {
+  padding-inline: 15px 47px !important;
+}
+.account .secret button {
+  inset-inline: auto 2px;
+}
+.account .stack .inline {
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 450;
+}
+.account .stack .inline a {
+  display: inline;
+}
+.account .stack input[type="checkbox"] {
+  appearance: none;
+  cursor: pointer;
+  border: 1.5px solid var(--stroke);
+  border-radius: 6px;
+  display: grid;
+  place-content: center;
+}
+.account .stack input[type="checkbox"]:checked {
+  background: var(--button-bg);
+  border-color: var(--button-bg);
+}
+.account input[type="checkbox"]:checked:before {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border: solid var(--button-fg);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.account .login-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  min-height: 26px;
+}
+.account .authBody small {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-top: -7px;
+  opacity: 1;
+  line-height: 1.65;
+}
+#password-guide {
+  text-wrap: balance;
+  min-height: 2lh;
+}
+.account .authBody bdi {
+  white-space: nowrap;
+}
+#top.account .start {
+  justify-content: center;
+  background: var(--button-bg);
+  color: var(--button-fg);
+  border: 0;
+  border-radius: 40px;
+  font-size: 18px;
+  font-weight: 600;
+  padding: 10px;
+  min-height: 50px;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  #top.account .start:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px var(--border-subtle);
+  }
+}
+#top.account .under {
+  text-decoration: none;
+  font-weight: 550;
+  color: var(--accent);
+}
+#top.account .under:hover {
+  color: var(--text-primary);
+}
+.account .authBody > a {
+  display: block;
+  width: fit-content;
+  margin: 20px auto 0;
+  text-align: center;
+}
+.account .google {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.account .auth:has(.desk-art[data-phase="complete"]) {
+  animation: none;
+}
+#top.account {
+  background-image: radial-gradient(
+    circle,
+    var(--border-subtle) 1.1px,
+    transparent 1.3px
+  );
+  background-size: 22px 22px;
+}
+.desk-art {
+  position: absolute;
+  z-index: -1;
+  width: min(92vw, 1120px);
+  inset-inline-start: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--accent);
+  pointer-events: none;
+}
+[dir="rtl"] > .desk-art {
+  transform: translate(50%, -50%);
+}
+.account .authBody::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 8%;
+  width: 24px;
+  height: 48px;
+  background: var(--brand-periwinkle);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+@media (max-width: 760px) {
+  /* Keep the arch above the mascots, with room for the moving pencil. */
+  #top.account .auth {
+    --art-width: min(92vw, 410px);
+    padding-block-start: calc(var(--art-width) * 0.465 + 12px);
+    padding-block-end: max(24px, env(safe-area-inset-bottom));
+  }
+  .desk-art {
+    width: var(--art-width);
+    top: auto;
+    bottom: 100%;
+    transform: translateX(-50%);
+    overflow: visible;
+  }
+  [dir="rtl"] > .desk-art {
+    transform: translateX(50%);
+  }
+}
+
+.star-glint {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk-art[data-phase="drawing"] .desk-stars {
+    visibility: hidden;
+  }
+  .desk-art[data-phase="sparkle"] .desk-star {
+    --delay: 0ms;
+    --spin: -36deg;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: desk-pop 550ms var(--delay) ease-out backwards;
+  }
+  .desk-art[data-phase="sparkle"] .desk-star + .desk-star {
+    --delay: 150ms;
+    --spin: 42deg;
+  }
+  .desk-art[data-phase="sparkle"] .star-glint {
+    animation: desk-glint 390ms calc(var(--delay) + 175ms) ease-in-out;
+  }
+  .desk-art[data-phase="sparkle"] ~ .welcome-friends .pupil {
+    animation: desk-glance 760ms ease-in-out 85ms;
+  }
+  @keyframes desk-glance {
+    0%,
+    100% {
+      transform: translate(0, 0);
+    }
+    24%,
+    62% {
+      transform: translate(var(--look-x), var(--look-y));
+    }
+  }
+  @keyframes desk-pop {
+    0% {
+      opacity: 0;
+      transform: rotate(var(--spin)) scale(0.08);
+    }
+    42% {
+      opacity: 1;
+      transform: rotate(5deg) scale(1.18);
+    }
+    70% {
+      transform: rotate(-2deg) scale(0.94);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes desk-glint {
+    0% {
+      opacity: 0;
+      transform: translate(-2px, 2px);
+    }
+    40% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(2px, -2px);
+    }
+  }
+}
+
+@media (max-width: 380px) {
+  .account .stack .inline:has([name="terms"]) {
+    min-height: calc(2lh + 2px);
+  }
+}
+@media (max-width: 520px) {
+  #top.account {
+    --peek: min(22vw, 88px);
+  }
+  .account .auth .authBody {
+    padding: 22px 18px;
+  }
+  .account .stack {
+    gap: 14px;
+  }
+  .account .login-options,
+  .account .login-options .inline {
+    font-size: 13px;
+  }
+  .account .authBody::before {
+    width: 16px;
+    height: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account .welcome-friends .friend,
+  #top.account .start {
+    transition: none;
+  }
+  .account .auth {
+    animation: none;
+  }
+}

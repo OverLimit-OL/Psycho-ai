@@ -1,0 +1,93 @@
+/* Swatches and the app share palette values. The original theme stays the default. */
+[data-color="ocean"] {
+  --color-rgb: 151, 211, 255;
+  --color-deep: #17577e;
+  --color-edge: #479bd2;
+  --color-night: #11283d;
+}
+[data-color="sage"] {
+  --color-rgb: 153, 222, 190;
+  --color-deep: #216047;
+  --color-edge: #54ae88;
+  --color-night: #132f2a;
+}
+[data-color="rose"] {
+  --color-rgb: 255, 184, 205;
+  --color-deep: #8c3457;
+  --color-edge: #d77794;
+  --color-night: #361d30;
+}
+[data-color="apricot"] {
+  --color-rgb: 255, 202, 151;
+  --color-deep: #86461d;
+  --color-edge: #d88b49;
+  --color-night: #35251f;
+}
+html[data-color="custom"] {
+  --color-rgb: var(--custom-pale);
+  --color-deep: var(--custom-deep);
+  --color-night: var(--custom-night);
+  --color-edge: color-mix(in srgb, var(--custom-source) 68%, #858595);
+}
+/* Let the browser resolve the accent and update it without reading or storing it. */
+[data-color="device"] {
+  --device-accent: #897ede;
+  --device-pale: #c2beff;
+  --color-edge: #9d96f2;
+  --color-deep: #51498e;
+  --color-night: #1e1b3a;
+  @supports (color: AccentColor) {
+    --device-accent: AccentColor;
+    --device-pale: color-mix(in srgb, var(--device-accent) 38%, white);
+    --color-edge: color-mix(in srgb, var(--device-accent) 65%, #858595);
+    --color-deep: color-mix(in srgb, var(--device-accent) 31%, #191919);
+    --color-night: color-mix(in srgb, var(--device-accent) 12%, #17171a);
+  }
+}
+html:has(#top.play):is(
+    [data-color="device"],
+    [data-color="custom"],
+    [data-color="ocean"],
+    [data-color="sage"],
+    [data-color="rose"],
+    [data-color="apricot"]
+  ) {
+  --color-pale: rgb(var(--color-rgb));
+  &[data-color="device"] {
+    --color-pale: var(--device-pale);
+  }
+  --brand-periwinkle: var(--color-pale);
+  --brand-periwinkle-soft: color-mix(
+    in srgb,
+    var(--color-pale) 18%,
+    transparent
+  );
+  --selected: var(--brand-periwinkle-soft);
+  --accent-end: var(--color-edge);
+  --bar-fill: var(--color-edge);
+  --scroll-thumb: var(--color-edge);
+  --pond: color-mix(in srgb, var(--color-pale) 29%, white);
+  --app-accent: var(--color-deep);
+  --app-canvas: color-mix(in srgb, var(--color-pale) 10%, #fffdf9);
+  &[data-theme="dark"] {
+    --app-accent: var(--color-pale);
+    --app-canvas: color-mix(in srgb, var(--color-night) 63%, #090918);
+    --bg-surface: var(--color-night);
+    --text-secondary: color-mix(in srgb, var(--color-pale) 22%, #c3c1ce);
+    --border-subtle: color-mix(in srgb, var(--color-pale) 16%, transparent);
+    --pond: color-mix(in srgb, var(--color-night) 89%, var(--color-pale));
+    & #top.play .studio {
+      --paper-color: var(--app-canvas);
+    }
+  }
+  & #top.play {
+    --bg-canvas: var(--app-canvas);
+    --lilac: var(--color-pale);
+    --faint: var(--pond);
+    --metric-a: var(--app-accent);
+    --accent: var(--app-accent);
+    & .studio {
+      --accent: var(--app-accent);
+    }
+  }
+}

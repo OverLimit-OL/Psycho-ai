@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PsychoAI · Identity study</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="icon" href="Web/favicon.ico">
+<link rel="apple-touch-icon" href="Web/apple-touch-icon.png">
+<meta property="og:image" content="Web/og-image.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--psychoai-paper);color:var(--psychoai-ink);font:16px system-ui}
+header,footer{padding:24px 5vw;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+a{color:inherit;text-underline-offset:5px}
+main{display:grid;grid-template-columns:1fr 1fr}
+section{display:grid;place-items:center;height:34vh;min-height:190px}
+section:first-child{grid-column:1/-1;height:52vh}
+section:nth-child(2){background:var(--psychoai-lavender)}
+section:nth-child(3){background:var(--psychoai-ink)}
+section img{width:65%;max-width:430px}
+section:first-child img{width:min(78%,630px)}
+section:nth-child(2) img{width:min(29%,120px)}
+nav{font:700 clamp(18px,2vw,23px)/1.7 var(--psychoai-arabic);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:30px 5vw;background:white}
+footer div{display:flex;align-items:center;gap:20px}
+@media(max-width:600px){body{font-size:14px}section:first-child{height:36vh}section{height:25vh;min-height:138px}section:nth-child(3) img{width:84%}nav img{width:112px}}
+aside{display:grid;grid-template-columns:1fr 1fr;background:#f0f0f7;font-size:14px}aside div{padding:44px 5vw;display:grid;justify-items:center;gap:28px}aside img:not([width]){width:min(36vw,430px)}@media(max-width:650px){aside{grid-template-columns:1fr}aside img:not([width]){width:74vw}}
+.palette{display:flex;flex-wrap:wrap}.palette span{flex:1 1 180px;padding:20px 5vw;white-space:nowrap}.palette span:first-child{background:var(--psychoai-ink);color:white}.palette span:nth-child(2){background:var(--psychoai-lavender)}nav span{white-space:nowrap}@media(max-width:360px){nav img{width:92px}nav{gap:6px}}
+@media(max-width:560px){.palette{display:grid}.palette span{padding-block:14px}}
+</style>
+<header><span>PsychoAI / Identity kit</span><a href="PsychoAI.zip" download>Download brand kit ↓</a></header>
+<main>
+<section><img src="logo-ink.svg" alt="PsychoAI"></section>
+<section><img src="symbol-ink.svg" alt="Journal symbol"></section>
+<section><img src="logo-dark.svg" alt="Reversed logo"></section>
+</main>
+<nav lang="ar" dir="rtl"><img width="150" src="logo-ink.svg" alt="PsychoAI"><span>يومياتي</span><span>تسجيل الدخول</span></nav>
+<div class="palette"><span>Ink · #212043</span><span>Lavender · #C0BEFF</span><span>Paper · #FBFBF9</span></div>
+<aside><div>Original<img src="original/logo-ink.svg" alt="Original PsychoAI logo"><img width="130" src="original/logo-ink.svg" alt="Original navigation size"></div><div>Revision 02<img src="logo-ink.svg" alt="Revised PsychoAI logo"><img width="130" src="logo-ink.svg" alt="Revised navigation size"></div></aside>
+<footer><a href="README.md">Brand guide</a><a href="Web/og-image.png">Link preview</a><a href="symbol-lavender.svg">Lavender SVG</a><div><img width="16" src="symbol-ink.svg" alt="16px"><img width="24" src="symbol-ink.svg" alt="24px"><img width="32" src="symbol-ink.svg" alt="32px"></div><a href="logo-ink.svg">Full logo SVG</a><a href="symbol-ink.svg">Symbol SVG</a></footer>
+</html>
