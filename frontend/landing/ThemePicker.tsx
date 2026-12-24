@@ -78,9 +78,17 @@ export function ThemePicker({
       root.classList.add("switching-theme");
       transition = document.startViewTransition(update);
       const current = transition;
-      current.finished.finally(() => {
+      // A skipped or timed-out animation must still leave the chosen theme applied.
+      const fallback = () => {
+        if (current === transition && !disposed) {
+          update();
+          cleanup();
+        }
+      };
+      current.ready.catch(fallback);
+      current.finished.then(() => {
         if (current === transition && !disposed) cleanup();
-      });
+      }, fallback);
     };
     function cleanup() {
       root.classList.remove("switching-theme");

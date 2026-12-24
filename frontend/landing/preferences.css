@@ -874,3 +874,6 @@
     top: 3px;
   }
 }
+#top .pref-symbol:has(.gemini-spark){background:#c2beff;color:#1e1b3a}
+#top .pref-tag .gemini-spark{color:#1e1b3a}
+[data-theme=dark] #top .pref-tag .gemini-spark{color:#c2beff}

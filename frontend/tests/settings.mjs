@@ -112,7 +112,10 @@ try {
   await p.setViewportSize({ width: 1366, height: 940 });
   await tab(0);
   await p.check("[value=shared]");
-  await p.click('header a[href="/write?new=1"]');
+  await p.click('header a[href="/new-entry"]');
+  await p.waitForSelector(".entry-chat");
+  await p.click('header a[href="/write"]');
+  await p.click(".library-new button:first-child");
   assert.equal(await loc("html").getAttribute("data-color"), "sage");
   await p.fill(".paper-title", "=demo");
   await p.fill(".studio-text", "A fictional entry");
@@ -142,7 +145,10 @@ try {
   );
   await tab(1);
   await p.check(".provider:last-child input");
-  await p.click('header a[href="/write?new=1"]');
+  await p.click('header a[href="/new-entry"]');
+  await p.waitForSelector(".entry-chat");
+  await p.click('header a[href="/write"]');
+  await p.click(".library-new button:first-child");
   await p.fill(".studio-text", "Different entry");
   await p.click(".reflect-toggle");
   await p.waitForSelector(".meters");

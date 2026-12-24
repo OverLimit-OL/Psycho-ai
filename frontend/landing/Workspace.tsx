@@ -19,20 +19,28 @@ import { Context, Data, usePage, Token } from "./model";
 import { Diary, History } from "./Journal";
 import cover from "./journal.webp";
 import "./workspace.css";
+import "./section-reveal.css";
 import { LanguagePill } from "./LanguagePill";
 import { Friend } from "./Play";
 import { DeskArt, PasswordHelp } from "./Account";
 import "./auth.css";
+import { Atmosphere } from "./studio/Atmosphere";
 import { Dashboard } from "./Dashboard";
 
 import type { StudioHandle } from "./studio/Studio";
 import { usePreferences } from "./preferences";
 const Preferences = lazy(() => import("./Preferences"));
+const NewEntry = lazy(() => import("./NewEntry"));
 const Studio = lazy(() => import("./studio/Studio"));
 
 export function Workspace({ data: initial }: { data: Data }) {
   const studio = useRef<StudioHandle>(null);
-  const [view, setView] = useState(initial.view);
+  const [{ view, from }, navigate] = useState({ view: initial.view, from: "" });
+  function setView(next: string) {
+    navigate((current) =>
+      current.view === next ? current : { view: next, from: current.view },
+    );
+  }
   const settings = view === "settings" && !!initial.props.staticPreview;
   const theme = useThemeChoice();
   const [prefs, change] = usePreferences();
@@ -42,7 +50,9 @@ export function Workspace({ data: initial }: { data: Data }) {
     view,
     name: (initial.props.staticPreview && prefs.name) || initial.name,
   };
-  const journal = settings || view === "dashboard" || view === "write";
+  const chatting = view === "new-entry";
+  const journal =
+    chatting || settings || view === "dashboard" || view === "write";
   const preview = journal && initial.props.staticPreview;
 
   useEffect(() => {
@@ -54,11 +64,13 @@ export function Workspace({ data: initial }: { data: Data }) {
       }
       setSection(location.search);
       setView(
-        /^\/settings(?:\.html)?\/?$/.test(location.pathname)
-          ? "settings"
-          : /^\/write(?:\.html)?\/?$/.test(location.pathname)
-            ? "write"
-            : "dashboard",
+        /^\/new-entry(?:\.html)?\/?$/.test(location.pathname)
+          ? "new-entry"
+          : /^\/settings(?:\.html)?\/?$/.test(location.pathname)
+            ? "settings"
+            : /^\/write(?:\.html)?\/?$/.test(location.pathname)
+              ? "write"
+              : "dashboard",
       );
     }
     window.addEventListener("popstate", restore);
@@ -89,7 +101,7 @@ export function Workspace({ data: initial }: { data: Data }) {
       ]
     : [
         ["/dashboard", t("الرئيسية", "Home")],
-        ["/n/chat", t("تدوينة جديدة", "New entry")],
+        ["/n/chat", t("فضفضة", "Talk it through")],
         ["/history", t("يومياتي", "History")],
         ["/settings", t("الإعدادات", "Settings")],
       ];
@@ -113,13 +125,15 @@ export function Workspace({ data: initial }: { data: Data }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = en ? "ltr" : "rtl";
-    document.title = settings
-      ? t("الإعدادات", "Settings") + " · PsychoAI"
-      : view === "write"
-        ? t("يومياتي", "My journal") + " · PsychoAI"
-        : (document
-            .querySelector(".workspace h1")
-            ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
+    document.title = chatting
+      ? t("فضفضة", "Talk it through") + " · PsychoAI"
+      : settings
+        ? t("الإعدادات", "Settings") + " · PsychoAI"
+        : view === "write"
+          ? t("يومياتي", "My journal") + " · PsychoAI"
+          : (document
+              .querySelector(".workspace h1")
+              ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
     try {
       localStorage.setItem("psychoai.lang", lang);
     } catch {}
@@ -128,12 +142,18 @@ export function Workspace({ data: initial }: { data: Data }) {
     <Context.Provider value={{ data, t, lang }}>
       <div
         id={playful ? "top" : undefined}
+        data-arrival={
+          preview && ["dashboard", "new-entry", "write"].includes(from) && !settings
+            ? from + "-to-" + view
+            : undefined
+        }
         onClickCapture={
           preview
             ? (event) => {
                 const link = (event.target as Element).closest("a");
                 if (
                   !link ||
+                  link.target === "_blank" ||
                   link.closest(".studio") ||
                   link.pathname === "/" ||
                   link.origin !== location.origin
@@ -142,7 +162,13 @@ export function Workspace({ data: initial }: { data: Data }) {
                 const writing =
                   link.pathname === "/n/chat" || link.pathname === "/write";
                 const configuring = link.pathname === "/settings";
-                if (configuring || writing || link.pathname === "/dashboard") {
+                const chat = link.pathname === "/new-entry";
+                if (
+                  chat ||
+                  configuring ||
+                  writing ||
+                  link.pathname === "/dashboard"
+                ) {
                   if (
                     event.metaKey ||
                     event.ctrlKey ||
@@ -152,20 +178,23 @@ export function Workspace({ data: initial }: { data: Data }) {
                     return;
                   event.preventDefault();
                   if (studio.current?.hasPending()) return;
-                  const target = configuring
-                    ? "settings"
-                    : writing
-                      ? "write"
-                      : "dashboard";
-                  const url = configuring
-                    ? link.pathname + link.search
-                    : writing
-                      ? link.hash
-                        ? "/write" + link.hash
-                        : link.pathname === "/write"
-                          ? link.pathname + link.search
-                          : "/write?new=1"
-                      : "/dashboard";
+                  const target = chat
+                    ? "new-entry"
+                    : configuring
+                      ? "settings"
+                      : writing
+                        ? "write"
+                        : "dashboard";
+                  const url =
+                    configuring || chat
+                      ? link.pathname + link.search
+                      : writing
+                        ? link.hash
+                          ? "/write" + link.hash
+                          : link.pathname === "/write"
+                            ? link.pathname + link.search
+                            : "/write?new=1"
+                        : "/dashboard";
                   if (view === target && writing) {
                     if (link.search) studio.current?.newEntry();
                     else studio.current?.showTimeline();
@@ -195,7 +224,7 @@ export function Workspace({ data: initial }: { data: Data }) {
             : journal
               ? settings
                 ? "play journal-home settings-home"
-                : view === "write"
+                : chatting || view === "write"
                   ? "play journal-home"
                   : "workspace play journal-home"
               : "workspace"
@@ -205,6 +234,7 @@ export function Workspace({ data: initial }: { data: Data }) {
         }}
       >
         <SoundProvider enabled={!!preview}>
+          {journal && !settings && <Atmosphere />}
           <header dir={playful ? "ltr" : undefined}>
             {playful ? (
               <a className="play-brand" href="/?concept=play" dir="ltr">
@@ -280,6 +310,15 @@ export function Workspace({ data: initial }: { data: Data }) {
           {!playfulAuth && <Messages />}
           {auth ? (
             <Auth playful={playfulAuth} />
+          ) : chatting ? (
+            <Suspense fallback={null}>
+              <NewEntry
+                onSaved={() => {
+                  history.pushState(null, "", "/write");
+                  setView("write");
+                }}
+              />
+            </Suspense>
           ) : settings ? (
             <Suspense fallback={null}>
               <Preferences

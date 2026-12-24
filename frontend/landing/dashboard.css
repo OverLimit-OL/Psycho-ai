@@ -584,6 +584,38 @@
   --crease: #0003;
 }
 /* Layered paper hills frame the notebook without affecting its position. */
+.journal-air,
+.old-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.journal-air {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  transition: opacity 360ms var(--ease-calm);
+}
+.old-sky {
+  animation: air-out 1.2s ease both;
+  background: var(--bg-canvas);
+  isolation: isolate;
+  z-index: 0;
+}
+@keyframes air-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .old-sky {
+    animation-duration: 180ms;
+  }
+  .journal-air {
+    transition: none;
+  }
+}
 .journal-sky[data-period="dawn"] {
   --zenith: #b6afe4;
   --light: #ffd4bd;

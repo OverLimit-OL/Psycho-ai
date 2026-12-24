@@ -14,7 +14,6 @@ import {
   ListChecks,
 } from "lucide-react";
 import { usePage } from "../model";
-import { Atmosphere } from "./Atmosphere";
 import { Timeline } from "./Timeline";
 import { readPrompt } from "../moodPrompts";
 import {
@@ -230,7 +229,6 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
     : t("وضع التركيز", "Focus mode");
   return (
     <div className={"studio" + (focus ? " focused" : "")} dir="ltr">
-      <Atmosphere />
       {failed ? (
         <div role="alert">
           {t(

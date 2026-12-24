@@ -112,9 +112,9 @@ export function engine(p: Options) {
   return p.provider === "personal" && !p.keySaved ? "shared" : p.provider;
 }
 // Local preview boundary. A connected service must own quota and key validation.
-export function spend() {
+export function spend(provider = engine(state)) {
   reset();
-  if (engine(state) === "personal") return true;
+  if (provider === "personal") return true;
   if (state.left <= 0) return false;
   change({ left: state.left - 1 });
   return true;

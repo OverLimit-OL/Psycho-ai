@@ -1,4 +1,4 @@
-import { Binding, JournalSky } from "./DeskDetails";
+import { Binding } from "./DeskDetails";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -671,7 +671,6 @@ export function Dashboard() {
   const dir = lang === "ar" ? "rtl" : "ltr";
   return (
     <main className="dashboard" dir="ltr">
-      <JournalSky period={period} />
       <CheckIn period={period} />
       <div className="journal-panels">
         {entries === undefined ? (

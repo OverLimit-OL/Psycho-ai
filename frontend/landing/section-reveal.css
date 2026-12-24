@@ -1,0 +1,104 @@
+/* Keep the sky and navigation steady. Sections animate as they mount,
+   including the lazy chat and the journal loaded from local storage. */
+@media (prefers-reduced-motion: no-preference) {
+  #top[data-arrival] {
+    overflow-x: clip;
+    --travel: min(4vw, 40px);
+    --lift: 18px;
+    --turn: 0deg;
+    --start-size: 0.975;
+    --settle: 550ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+
+    &
+      :is(
+        .daybook,
+        .journal-panels > div,
+        .mood-week,
+        .chat-top,
+        .chat-stage,
+        .chat-starters,
+        .talk-space > form,
+        .page-library,
+        .journal-canvas,
+        .studio-controls
+      ) {
+      animation: section-arrive var(--settle);
+    }
+
+    & .journal-panels > div:first-child {
+      animation-delay: 85ms;
+    }
+    & .journal-panels > div:nth-child(2) {
+      animation-delay: 145ms;
+    }
+    & .mood-week {
+      animation-delay: 205ms;
+    }
+
+    & .chat-stage {
+      animation-delay: 50ms;
+    }
+    & .chat-starters {
+      --travel: 0px;
+      animation-delay: 140ms;
+    }
+    & .talk-space > form {
+      --travel: 0px;
+      --lift: 34px;
+      animation-delay: 195ms;
+    }
+
+    & .journal-canvas {
+      animation-delay: 85ms;
+    }
+    & .studio-controls {
+      --travel: 0px;
+      --lift: -12px;
+      animation-delay: 165ms;
+    }
+  }
+  /* Follow the left-to-right order of the fixed workspace navigation. */
+  #top[data-arrival$="-to-dashboard"],
+  #top[data-arrival="write-to-new-entry"] {
+    --travel: max(-4vw, -40px);
+  }
+  #top[data-arrival="new-entry-to-dashboard"] .daybook {
+    --lift: -12px;
+    --start-size: 1.015;
+  }
+  #top[data-arrival="write-to-dashboard"] .daybook {
+    --turn: -1.5deg;
+    --start-size: 0.94;
+  }
+  #top[data-arrival="dashboard-to-new-entry"] .chat-stage {
+    --start-size: 0.91;
+    --lift: 28px;
+  }
+  #top[data-arrival="write-to-new-entry"] .chat-stage {
+    --lift: -16px;
+  }
+  #top[data-arrival="dashboard-to-write"] .journal-canvas {
+    --turn: 1deg;
+    --lift: 26px;
+  }
+  #top[data-arrival="new-entry-to-write"] {
+    & .journal-canvas {
+      --travel: 0px;
+      --lift: 42px;
+      --start-size: 0.945;
+      animation-delay: 0s;
+    }
+    & .page-library {
+      --travel: -24px;
+      animation-delay: 120ms;
+    }
+  }
+}
+@keyframes section-arrive {
+  from {
+    opacity: 0;
+    translate: var(--travel) var(--lift);
+    scale: var(--start-size);
+    rotate: var(--turn);
+  }
+}

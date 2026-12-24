@@ -8,7 +8,7 @@ import {
   ChevronDown,
   House,
   LogOut,
-  BookPlus,
+  MessagesSquare,
   Settings2,
 } from "lucide-react";
 import { usePage } from "./model";
@@ -23,9 +23,10 @@ function useJournalLinks() {
       current: data.view === "dashboard",
     },
     {
-      href: data.props.staticPreview ? "/write?new=1" : "/n/chat",
-      label: t("تدوينة جديدة", "New entry"),
-      icon: BookPlus,
+      href: data.props.staticPreview ? "/new-entry" : "/n/chat",
+      label: t("فضفضة", "Talk it through"),
+      icon: MessagesSquare,
+      current: data.view === "new-entry",
     },
     {
       href: data.props.staticPreview ? "/write" : "/history",

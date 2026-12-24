@@ -489,37 +489,13 @@
   }
 }
 /* Workspace and ambient light */
-.journal-air,
-.old-sky {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-}
-.journal-air {
-  isolation: isolate;
-  overflow: hidden;
-  background: var(--bg-canvas);
-  transition: opacity 360ms var(--ease-calm);
-}
-.old-sky {
-  animation: air-out 1.2s ease both;
-  background: var(--bg-canvas);
-  isolation: isolate;
-  z-index: 0;
-}
-@keyframes air-out {
-  to {
-    opacity: 0;
-  }
-}
 #top.journal-home:has(.studio) {
   background: #faf9f6;
 }
 [data-theme="dark"] #top.journal-home:has(.studio) {
   background: #121024;
 }
-.focused .journal-air {
+#top:has(.studio.focused) > .journal-air {
   opacity: 0;
 }
 .studio-layout {
@@ -1291,9 +1267,20 @@
   }
 }
 @media (max-width: 940px) {
-  .studio-layout {
-    margin-top: 14px;
+  #top.play .studio {
+    --bottom-space: max(18px, env(safe-area-inset-bottom));
+    padding-bottom: var(--bottom-space);
+  }
+  .studio .studio-layout {
+    /* Let the paper scroll between the toolbar and footer on short screens. */
     --rail: min(350px, 93vw);
+    --studio-top: calc(var(--header-size) + 14px);
+    margin-top: calc(var(--studio-top) - var(--header-size));
+    height: calc(100dvh - var(--studio-top) - var(--bottom-space));
+    min-height: 0;
+  }
+  .studio.focused .studio-layout {
+    --studio-top: 14px;
   }
   .studio .timeline-shell,
   .studio-layout[data-open="false"] .timeline-shell {
@@ -1437,9 +1424,6 @@
     ) {
     animation: journal-fade 180ms ease backwards !important;
   }
-  #top .studio .old-sky {
-    animation: air-out 180ms ease both !important;
-  }
 }
 @keyframes journal-fade {
   from {
@@ -1467,9 +1451,35 @@
 .studio .studio-pages[data-removing="true"]:before {
   opacity: 0;
 }
-@media (max-width: 940px) {
-  .studio.focused .studio-layout {
-    margin-top: calc(14px - var(--header-size));
+@media (max-width: 940px) and (max-height: 700px) {
+  .page-body {
+    padding-block: 12px;
+  }
+  .journal-moods {
+    margin-top: 8px;
+  }
+  #top .studio .paper-title {
+    margin-block: 8px;
+  }
+  .paper-question {
+    margin-bottom: 8px;
+    padding-block: 8px 4px;
+  }
+}
+@media (max-width: 600px) and (max-height: 620px) {
+  #top .studio .paper-title {
+    margin-block: 4px;
+  }
+  .paper-question {
+    padding: 6px 8px;
+  }
+  .paper-question > span {
+    flex: 1;
+  }
+  #top .paper-question .shuffle {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
   }
 }
 @media (max-width: 365px) {
@@ -1508,6 +1518,9 @@
 }
 .style-options {
   position: absolute;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
   top: calc(100% + 7px);
   left: -6px;
   z-index: 6;

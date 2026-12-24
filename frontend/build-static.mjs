@@ -49,12 +49,13 @@ for (const view of [
   "licenses",
   "dashboard",
   "write",
+  "new-entry",
   "settings",
 ]) {
   const data = {
     view,
     csrf: "",
-    name: ["dashboard", "write", "settings"].includes(view) ? "Nour Ahmed" : "",
+    name: ["dashboard", "write", "new-entry", "settings"].includes(view) ? "Nour Ahmed" : "",
     email: view === "settings" ? "nour@example.com" : "",
     messages: [],
     props: { staticPreview: true },
@@ -89,7 +90,7 @@ for (const view of [
     }
   }
   // The lazy editor imports /site.js. Use the identical module URL to share React.
-  const shell = ["dashboard", "write", "settings"].includes(view)
+  const shell = ["dashboard", "write", "new-entry", "settings"].includes(view)
     ? html.replace(`/site.js?v=${id}`, "/site.js")
     : html;
   writeFileSync(
@@ -110,6 +111,7 @@ writeFileSync(
         { src: "/admin/?", dest: "/index.html", status: 404 },
         { src: "/licenses/?", dest: "/licenses.html" },
         { src: "/settings/?", dest: "/settings.html" },
+        { src: "/new-entry/?", dest: "/new-entry.html" },
         { src: "/write/?", dest: "/write.html" },
         { src: "/dashboard/?", dest: "/dashboard.html" },
         { src: "/login/?", dest: "/login.html" },

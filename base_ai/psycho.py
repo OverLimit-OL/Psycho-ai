@@ -26,7 +26,7 @@ In "doctor_recommendation": Briefly explain why a doctor is needed (e.g., "Due t
 
 Avoid diagnosis, treatment suggestions, or clinical terms.
 
-The response should be in Arabic language.
+The response should be in the language of the message.
 """
 
 

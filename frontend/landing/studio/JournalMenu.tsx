@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -77,6 +77,7 @@ function JournalMenu({
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<number | null>(null);
   const open = cursor !== null;
   const Icon = icons[level];
@@ -92,11 +93,37 @@ function JournalMenu({
       document.removeEventListener("focusin", outside);
     };
   }, [open]);
-  useEffect(() => {
-    if (cursor !== null)
-      root.current
-        ?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')
-        [cursor]?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    const panel = menu.current;
+    const boundary = panel?.closest<HTMLElement>(".page-body, .journal-canvas");
+    if (!panel || !boundary) return;
+    function fit(list: HTMLElement, container: HTMLElement) {
+      const box = container.getBoundingClientRect();
+      const top = list.getBoundingClientRect().top;
+      const paper = container.classList.contains("page-body");
+      list.style.maxHeight =
+        Math.max(0, box.bottom - (paper ? box.top : top) - 8) + "px";
+      // Only the entry menu can scroll its parent to make room.
+      if (paper)
+        container.scrollTop += Math.max(
+          0,
+          top + list.offsetHeight + 4 - box.bottom,
+        );
+      if (list.contains(document.activeElement))
+        document.activeElement?.scrollIntoView({ block: "nearest" });
+    }
+    const observer = new ResizeObserver(() => fit(panel, boundary));
+    observer.observe(boundary);
+    fit(panel, boundary);
+    return () => observer.disconnect();
+  }, [open]);
+  useLayoutEffect(() => {
+    if (cursor === null) return;
+    const item = menu.current?.querySelectorAll<HTMLButtonElement>(
+      '[role="menuitemradio"]',
+    )[cursor];
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: "nearest" });
   }, [cursor]);
   return (
     <div
@@ -139,7 +166,13 @@ function JournalMenu({
         <ChevronDown size={14} />
       </button>
       {open && (
-        <div id={id} className="style-options" role="menu" aria-label={label}>
+        <div
+          ref={menu}
+          id={id}
+          className="style-options"
+          role="menu"
+          aria-label={label}
+        >
           {icons.map((Mark, n) => {
             return (
               <button

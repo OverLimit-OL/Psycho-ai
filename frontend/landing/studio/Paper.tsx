@@ -65,6 +65,15 @@ function Toolbar({
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, expand] = useState(false);
+  useEffect(() => {
+    if (!expanded || focus) return;
+    function collapse(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.isComposing) expand(false);
+    }
+    const dom = e.view.dom;
+    dom.addEventListener("keydown", collapse);
+    return () => dom.removeEventListener("keydown", collapse);
+  }, [expanded, focus, e]);
   const [url, setURL] = useState("");
   const [warning, warn] = useState(false);
   const state = useEditorState({
@@ -283,10 +292,18 @@ function Toolbar({
           warn(false);
           const reader = new FileReader();
           reader.onerror = () => warn(true);
-          reader.onload = () => {
+          reader.onload = async () => {
+            const preview = new window.Image();
+            preview.src = String(reader.result);
+            try {
+              await preview.decode();
+            } catch {
+              if (!e.isDestroyed) warn(true);
+              return;
+            }
             if (!e.isDestroyed)
               chain()
-                .setImage({ src: String(reader.result), alt: file.name })
+                .setImage({ src: preview.src, alt: file.name })
                 .run();
           };
           reader.readAsDataURL(file);

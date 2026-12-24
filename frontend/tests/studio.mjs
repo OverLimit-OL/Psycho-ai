@@ -245,7 +245,12 @@ try {
   await p.waitForSelector(".studio-text");
   assert.equal(await el(".studio-text").innerText(), "أكتب دون مفتاح");
   await p.click(".profile-toggle");
-  await p.click('#desk-options a[href="/write?new=1"]');
+  await p.click('#desk-options a[href="/new-entry"]');
+  await p.waitForSelector(".entry-chat");
+  await p.click(".profile-toggle");
+  await p.click('#desk-options a[href="/write"]');
+  await p.click(".library-toggle");
+  await p.click(".library-new button:first-child");
   await p.waitForSelector(
     ".studio-text:empty, .studio-text .is-empty, .studio-text p:has(br)",
   );
@@ -279,6 +284,13 @@ try {
   assert.equal(await p.innerText(".studio-text"), "A fresh entry");
   // Slash commands use the same local picker and rich-text document as the toolbar.
   await p.click(".library-new button:first-child");
+  await p.setInputFiles(".format-slot input[type=file]", {
+    name: "broken.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("invalid image"),
+  });
+  await p.click(".format-slot [role=alert]");
+  assert.equal(await p.locator(".studio-text img").count(), 0);
   await p.click(".studio-text");
   await p.keyboard.type("/");
   await p.waitForSelector(".slash-menu");
@@ -290,6 +302,9 @@ try {
   await p.keyboard.press("Escape");
   assert.equal(await el(".studio-text").innerText(), "/");
   await p.keyboard.type("pic");
+  await p.waitForSelector(
+    '.slash-menu [aria-selected=true] bdi:text-is("/pic")',
+  );
   const chooser = p.waitForEvent("filechooser");
   await p.keyboard.press("Enter");
   await (
@@ -377,6 +392,71 @@ try {
   await p.waitForSelector(".studio-text");
   assert.equal(await p.locator(background).count(), 0);
   assert.equal(await p.innerText(".studio-text"), "A quiet evening");
+  await p.goto(origin + "/write?new=1");
+  await p.waitForSelector(".studio-text");
+  for (const lang of ["en", "ar"]) {
+    await p.click(".language [lang=" + lang + "]");
+    await p.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [
+      [320, 568],
+      [320, 640],
+      [390, 844],
+      [844, 390],
+      [568, 320],
+    ]) {
+      await p.setViewportSize({ width, height });
+      for (const selector of [
+        ".studio-controls",
+        ".entry-export",
+        ".reflect-toggle",
+      ]) {
+        await assertInViewport(selector);
+      }
+      if (height > width) {
+        const paper = await el(".page-body").boundingBox();
+        const field = await el(".writing-field").boundingBox();
+        assert.ok(
+          field.y + 32 <= paper.y + paper.height,
+          "First writing line should be visible",
+        );
+      } else {
+        for (const menu of [".paragraph-style", ".entry-type"]) {
+          await p.click(menu + " .style-trigger");
+          await p.keyboard.press("End");
+          assert.ok(
+            await p
+              .locator(".style-options button:last-child")
+              .evaluate((button) => {
+                const rect = button.getBoundingClientRect();
+                return (
+                  document.activeElement === button &&
+                  button.contains(
+                    document.elementFromPoint(rect.left + 12, rect.bottom - 4),
+                  )
+                );
+              }),
+            menu + " last option should be reachable",
+          );
+          await p.keyboard.press("Escape");
+        }
+        await p.click(".studio-text");
+        await p.click(".more-tools");
+        await p.keyboard.press("Escape");
+        assert.equal(
+          await el(".more-tools").getAttribute("aria-expanded"),
+          "false",
+        );
+        await el(".page-body").evaluate((paper) => (paper.scrollTop = 0));
+      }
+    }
+  }
+  async function assertInViewport(selector) {
+    const box = await el(selector).boundingBox();
+    assert.ok(
+      box && box.y >= 0 && box.y + box.height <= p.viewportSize().height,
+      selector + " should fit the mobile viewport",
+    );
+  }
   assert.deepEqual(errors, []);
   console.log("Studio journey passed");
 } finally {
