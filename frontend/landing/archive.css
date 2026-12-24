@@ -252,3 +252,39 @@
     translate: 0 14px;
   }
 }
+#top.play .archive {
+  & .archive-context {
+    margin: -6px 0 18px;
+    color: var(--text-secondary);
+    font: 450 15px/1.6 var(--round);
+    text-align: start;
+  }
+  & .archive-tools input {
+    text-align: start;
+    padding-inline: 0;
+  }
+  & .archive-row time {
+    display: grid;
+    justify-items: center;
+    font-size: 13px;
+    line-height: 1.4;
+    min-width: 60px;
+    padding: 6px;
+  }
+  & .archive-row time b {
+    font-size: 19px;
+  }
+  & .archive-row small {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font: 450 13px/1.5 var(--round);
+    flex-wrap: wrap;
+  }
+  & .archive-row small svg {
+    display: block;
+    margin-inline-start: 6px;
+  }
+}

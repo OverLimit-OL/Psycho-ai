@@ -806,20 +806,20 @@ html[data-theme="dark"]:has(#top.play) {
   color: var(--lilac);
   box-shadow: 0 0 0 2px var(--lilac);
 }
-.play .menu path {
+.play .menu svg.burger-lines path {
   transform-origin: 13px 13px;
   transition:
     transform 0.28s cubic-bezier(0.24, 0.86, 0.32, 1.22),
     opacity 0.16s;
 }
-.play .menu[aria-expanded="true"] path:first-child {
+.play .menu[aria-expanded="true"] svg.burger-lines path:first-child {
   transform: rotate(45deg) translateY(6px);
 }
-.play .menu[aria-expanded="true"] path:nth-child(2) {
+.play .menu[aria-expanded="true"] svg.burger-lines path:nth-child(2) {
   transform: scaleX(0);
   opacity: 0;
 }
-.play .menu[aria-expanded="true"] path:last-child {
+.play .menu[aria-expanded="true"] svg.burger-lines path:last-child {
   transform: rotate(-45deg) translateY(-6px);
 }
 .play .drawer a span {

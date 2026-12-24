@@ -372,6 +372,16 @@ function Account({
           {t("الملف الشخصي والأمان", "Profile & security")}
         </h2>
         <PictureSetting picture={prefs.picture} change={change} />
+        <button
+          type="button"
+          className="leaf-switch flame-switch"
+          role="switch"
+          aria-checked={prefs.flameFrame}
+          onClick={() => change({ flameFrame: !prefs.flameFrame })}
+        >
+          {t("إطار الشعلة", "Streak Flame Frame")}
+          <span aria-hidden="true" />
+        </button>
         <div className="pref-row">
           <label className="pref-copy">
             {t("اسم العرض", "Display name")}
@@ -497,11 +507,21 @@ function Account({
         />
         <CustomColors key={prefs.color} prefs={prefs} change={change} />
         <div className="info-links">
-          <a href="/help" target="_blank" rel="noopener noreferrer">{t("المساعدة","Help")}</a>
-          <a href="/privacy" target="_blank" rel="noopener noreferrer">{t("الخصوصية","Privacy")}</a>
-        <a className="licenses-link" href="/licenses" target="_blank" rel="noopener noreferrer">
-          {t("التراخيص والمساهمون", "Licenses & credits")} <ArrowUpRight size={16} />
-        </a>
+          <a href="/help" target="_blank" rel="noopener noreferrer">
+            {t("المساعدة", "Help")}
+          </a>
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">
+            {t("الخصوصية", "Privacy")}
+          </a>
+          <a
+            className="licenses-link"
+            href="/licenses"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("التراخيص والمساهمون", "Licenses & credits")}{" "}
+            <ArrowUpRight size={16} />
+          </a>
         </div>
       </section>
       <section className="pref-card">

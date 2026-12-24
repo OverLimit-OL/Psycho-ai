@@ -189,6 +189,7 @@ function Conversation({
         conversation: turns
           .filter((turn) => turn.user)
           .map(({ user, assistant }) => ({ user, assistant })),
+        writtenAt: Date.now(),
         updated: Date.now(),
         content: {
           type: "doc",

@@ -433,7 +433,7 @@ function Recent({ entries, marks }: { entries: Entry[]; marks: Set<string> }) {
             : t("آخر التدوينات", "Recent entries")}
         </h2>
         <a href={samples ? "/history?samples=1" : "/history"}>
-          {t("عرض الكل", "View all")}
+          {samples ? t("كل الأمثلة", "All samples") : t("عرض الكل", "View all")}
           {lang === "ar" ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
         </a>
       </div>

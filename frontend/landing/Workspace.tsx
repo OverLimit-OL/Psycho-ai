@@ -1,3 +1,4 @@
+import { useDailyWriting } from "./useDailyWriting";
 import { SoundButton, SoundProvider } from "./NatureSounds";
 import { readPrompt } from "./moodPrompts";
 import { JournalLinks, AccountMenu } from "./DeskDetails";
@@ -29,6 +30,7 @@ import { Dashboard } from "./Dashboard";
 
 import type { StudioHandle } from "./studio/Studio";
 import { usePreferences } from "./preferences";
+const JournalOverview = lazy(() => import("./JournalOverview"));
 const Archive = lazy(() => import("./Archive"));
 const Preferences = lazy(() => import("./Preferences"));
 const NewEntry = lazy(() => import("./NewEntry"));
@@ -39,6 +41,9 @@ function workspaceTarget(path: string) {
     case "/n/chat":
     case "/write":
       return "write";
+    case "/insights":
+    case "/calendar":
+      return path.slice(1);
     case "/history":
       return "archive";
     case "/p/chat":
@@ -70,10 +75,17 @@ export function Workspace({ data: initial }: { data: Data }) {
     name: (initial.props.staticPreview && prefs.name) || initial.name,
   };
   const chatting = view === "new-entry";
+  const overview = view === "insights" || view === "calendar";
   const archive = view === "archive" || view === "reader";
   const journal =
-    archive || chatting || settings || view === "dashboard" || view === "write";
+    overview ||
+    archive ||
+    chatting ||
+    settings ||
+    view === "dashboard" ||
+    view === "write";
   const preview = journal && initial.props.staticPreview;
+  const { wroteToday, streak } = useDailyWriting(!!preview);
 
   useEffect(() => {
     if (!preview) return;
@@ -138,25 +150,37 @@ export function Workspace({ data: initial }: { data: Data }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = en ? "ltr" : "rtl";
-    document.title = archive
-      ? (view === "reader"
-          ? t("قراءة التدوينة", "Read entry")
-          : t("سجل التدوينات", "Journal history")) + " · PsychoAI"
-      : chatting
-        ? t("فضفضة", "Talk it through") + " · PsychoAI"
-        : settings
-          ? t("الإعدادات", "Settings") + " · PsychoAI"
-          : view === "write"
-            ? t("يومياتي", "My journal") + " · PsychoAI"
-            : (document
-                .querySelector(".workspace h1")
-                ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
+    document.title = overview
+      ? (view === "calendar"
+          ? t("تقويم اليوميات", "Journal calendar")
+          : t("إحصاءات اليوميات", "Insights")) + " · PsychoAI"
+      : archive
+        ? (view === "reader"
+            ? t("قراءة التدوينة", "Read entry")
+            : t("سجل التدوينات", "Journal history")) + " · PsychoAI"
+        : chatting
+          ? t("فضفضة", "Talk it through") + " · PsychoAI"
+          : settings
+            ? t("الإعدادات", "Settings") + " · PsychoAI"
+            : view === "write"
+              ? t("يومياتي", "My journal") + " · PsychoAI"
+              : (document
+                  .querySelector(".workspace h1")
+                  ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
     try {
       localStorage.setItem("psychoai.lang", lang);
     } catch {}
   }, [lang, view]);
   return (
-    <Context.Provider value={{ data, t, lang }}>
+    <Context.Provider
+      value={{
+        data,
+        t,
+        lang,
+        streak,
+        showFlame: wroteToday && prefs.flameFrame,
+      }}
+    >
       <div
         id={playful ? "top" : undefined}
         data-arrival={
@@ -173,7 +197,8 @@ export function Workspace({ data: initial }: { data: Data }) {
                 if (
                   !link ||
                   link.target === "_blank" ||
-                  link.closest(".studio") ||
+                  (link.closest(".studio") &&
+                    !link.matches(".journal-history")) ||
                   link.pathname === "/" ||
                   link.origin !== location.origin
                 )
@@ -190,23 +215,27 @@ export function Workspace({ data: initial }: { data: Data }) {
                   event.preventDefault();
                   if (studio.current?.hasPending()) return;
                   const writing = target === "write";
+                  // Keep the selected month when switching between the two views.
+                  const nextSearch =
+                    overview &&
+                    (target === "insights" || target === "calendar") &&
+                    link.closest("header")
+                      ? section
+                      : link.search;
                   const url =
                     link.pathname === "/n/chat"
                       ? "/write" + (link.hash || "?new=1")
-                      : link.pathname + link.search + link.hash;
+                      : link.pathname + nextSearch + link.hash;
                   if (view === target && writing) {
                     if (link.search) studio.current?.newEntry();
                     else studio.current?.showTimeline();
                   }
-                  if (
-                    view !== target ||
-                    (!writing && link.search !== section)
-                  ) {
-                    setSection(link.search);
+                  if (view !== target || (!writing && nextSearch !== section)) {
+                    setSection(nextSearch);
                     history.pushState(null, "", url);
                     setView(target);
                   }
-                  window.scrollTo(0, 0);
+                  if (view !== target || !overview) window.scrollTo(0, 0);
                   return;
                 }
                 if (link.pathname === "/logout") {
@@ -309,6 +338,13 @@ export function Workspace({ data: initial }: { data: Data }) {
           {!playfulAuth && <Messages />}
           {auth ? (
             <Auth playful={playfulAuth} />
+          ) : overview ? (
+            <Suspense fallback={null}>
+              <JournalOverview
+                calendar={view === "calendar"}
+                search={section}
+              />
+            </Suspense>
           ) : archive ? (
             <Suspense fallback={null}>
               <Archive reader={view === "reader"} search={section} />

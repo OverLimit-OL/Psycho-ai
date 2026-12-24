@@ -81,6 +81,31 @@
   background-size: 200% 200%;
   filter: drop-shadow(0 2px 1px rgb(30 27 58 / 15%));
 }
+.settings-leaves > .burning-leaf {
+  translate: -50% -50%;
+}
+.burning-leaf::before,
+.burning-leaf::after {
+  content: "";
+  position: absolute;
+  inset: -24% 4% 4%;
+  background: #ff6923;
+  clip-path: polygon(8% 80%, 0 46%, 24% 58%, 16% 19%, 37% 40%, 43% 0,
+    67% 43%, 78% 24%, 79% 57%, 100% 42%, 90% 83%, 56% 100%, 29% 95%);
+  transform-origin: bottom;
+  animation: leaf-ignite 480ms ease-out both;
+}
+.burning-leaf::after {
+  inset: 8% 19% 5%;
+  background: #ffdf41;
+  animation-delay: 45ms;
+}
+@keyframes leaf-ignite {
+  0% { transform: scale(.2,.05); }
+  35% { transform: skewX(9deg) scale(1,1.1); }
+  65% { transform: skewX(-6deg) scale(.94,.82); }
+  100% { transform: translateY(-35%) skewX(8deg) scale(.7,1.2); }
+}
 @media (max-width: 800px) {
   /* Follow the exposed top and bottom margins on narrow screens. */
   .settings-backdrop svg {
@@ -796,9 +821,7 @@
     margin-block: 20px;
     gap: 18px;
   }
-  & .picture-setting > .profile-avatar {
-    width: 70px;
-    height: 70px;
+  & .picture-setting .profile-avatar {
     font-size: 23px;
   }
   & .picture-heading {

@@ -60,6 +60,8 @@ export default function Archive({
 }) {
   const { t, lang } = usePage();
   const rtl = lang === "ar";
+  const locale = rtl ? "ar-EG" : "en";
+  const dir = rtl ? "rtl" : "ltr";
   const Back = rtl ? ArrowRight : ArrowLeft;
   const rows = useJournalRows();
   const params = new URLSearchParams(search);
@@ -104,7 +106,7 @@ export default function Archive({
     ? "/history" + (sample ? "?samples=1" : "")
     : "/dashboard";
   return (
-    <main className="archive" dir={rtl ? "rtl" : "ltr"}>
+    <main className="archive" dir={dir}>
       <div className="archive-links">
         <a href={back}>
           <Back size={18} />
@@ -144,12 +146,23 @@ export default function Archive({
             </div>
             <CoverArt />
           </div>
+          <p className="archive-context">
+            {sample
+              ? t(
+                  "هذه أمثلة توضيحية منفصلة عن تدويناتك.",
+                  "These examples are separate from your journal.",
+                )
+              : t(
+                  "تدويناتك ومحادثاتك المحفوظة في هذا المتصفح، مرتّبة حسب آخر تعديل.",
+                  "Entries and chats saved in this browser, most recently edited first.",
+                )}
+          </p>
           <div className="archive-tools">
             <label>
               <Search size={19} />
               <input
                 type="search"
-                dir="auto"
+                dir={query.trim() ? "auto" : dir}
                 placeholder={t("ابحث في التدوينات…", "Search entries…")}
                 aria-label={t("بحث", "Search entries")}
                 value={query}
@@ -178,7 +191,7 @@ export default function Archive({
         item ? (
           <div className="entry-reader" key={item.id}>
             <div className="reading-date">
-              <time dateTime={item.day}>{dateLabel(lang, item.day)}</time> ·{" "}
+              <time dateTime={item.day}>{dateLabel(locale, item.day)}</time> ·{" "}
               {item.page
                 ? categories(t)[item.page.kind ?? 0]
                 : t("مثال", "Sample")}
@@ -205,7 +218,7 @@ export default function Archive({
           <div key={id}>
             {day.slice(0, 7) !== matching[i - 1]?.day.slice(0, 7) && (
               <h2>
-                {new Date(day + "T12:00:00").toLocaleDateString(lang, {
+                {new Date(day + "T12:00:00").toLocaleDateString(locale, {
                   month: "long",
                   year: "numeric",
                 })}
@@ -215,17 +228,37 @@ export default function Archive({
               className="archive-row"
               href={"/p/chat?chpaV1=" + encodeURIComponent(id)}
             >
-              <time dateTime={day}>
-                {new Date(day + "T12:00:00").toLocaleDateString(lang, {
-                  day: "numeric",
+              <time dateTime={day} aria-label={dateLabel(locale, day)}>
+                <b>
+                  {new Date(day + "T12:00:00").toLocaleDateString(locale, {
+                    day: "numeric",
+                  })}
+                </b>
+                {new Date(day + "T12:00:00").toLocaleDateString(locale, {
                   weekday: "short",
                 })}
               </time>
               <div>
-                <strong dir="auto">{title}</strong>
-                <span dir="auto">
-                  {text || t("فتح التدوينة", "Open entry")}
+                <strong>
+                  <bdi>{title}</bdi>
+                </strong>
+                <span>
+                  <bdi>{text || t("فتح التدوينة", "Open entry")}</bdi>
                 </span>
+                {page && (
+                  <small>
+                    {new Date(page.updated).toLocaleTimeString(locale, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                    {!!page.conversation?.length && (
+                      <>
+                        <MessageCircle size={14} />
+                        {t("محادثة محفوظة", "Saved chat")}
+                      </>
+                    )}
+                  </small>
+                )}
               </div>
               {page?.pinned && <Pin size={16} />}
               {page?.mood !== undefined && (

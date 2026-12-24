@@ -1,3 +1,4 @@
+import { FlameAvatarFrame } from "./FlameAvatarFrame";
 import { usePage } from "./model";
 import { Friend } from "./Play";
 import { CoverArt } from "./studio/CoverArt";
@@ -28,5 +29,24 @@ export function Avatar({ picture }: { picture: Picture }) {
         initials
       )}
     </bdi>
+  );
+}
+
+export function ProfileAvatar({
+  picture,
+  size = 40,
+}: {
+  picture: Picture;
+  size?: number;
+}) {
+  const { showFlame, t } = usePage();
+  return (
+    <FlameAvatarFrame
+      size={size}
+      enabled={!!showFlame}
+      title={t("كتبت اليوم!", "You wrote today!")}
+    >
+      <Avatar picture={picture} />
+    </FlameAvatarFrame>
   );
 }

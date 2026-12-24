@@ -38,6 +38,24 @@ export function Information({
           t("تدوينة جديدة", "Start a new entry"),
         ],
         [
+          t("كيف أقرأ تقويم اليوميات؟", "How do I read the calendar?"),
+          t(
+            "اختر يومًا لعرض التدوينات التي أنشأتها فيه. يشير الرقم الصغير إلى عددها وتعبّر الشخصيات عن المشاعر التي اخترتها.",
+            "Pick a day to read entries created that day. The small badge counts entries, and the characters show the moods you chose.",
+          ),
+          "/calendar",
+          t("فتح التقويم", "Open calendar"),
+        ],
+        [
+          t("كيف تُحسب الإحصاءات؟", "What counts toward Insights?"),
+          t(
+            "نعتمد على تاريخ إنشاء التدوينة في هذا المتصفح. نحسب كلمات النص دون العنوان أو الردود الآلية. تعتمد نسب المشاعر على التدوينات التي حدّدت مزاجها فقط، وتُستبعد المحذوفات.",
+            "Insights uses the local creation date. Word counts cover entry text, excluding titles and AI replies. Mood percentages use only entries with a selected mood. Trashed entries are excluded.",
+          ),
+          "/insights",
+          t("عرض الإحصاءات", "Open Insights"),
+        ],
+        [
           t("أين أجد تدويناتي السابقة؟", "Where are my previous entries?"),
           t(
             "ابحث في سجل التدوينات بالعنوان أو النص، أو اعرض التدوينات المثبّتة فقط. إذا اختفت تدوينة، تأكد من استخدام المتصفح نفسه وتفقّد سلة المحذوفات في يومياتي.",

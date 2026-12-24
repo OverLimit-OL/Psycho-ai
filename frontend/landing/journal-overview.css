@@ -1,0 +1,626 @@
+#top.play .journal-overview {
+  --rule: 1px solid var(--border-subtle);
+  --tint: color-mix(in srgb, var(--brand-periwinkle) 14%, var(--bg-surface));
+  --quiet: var(--text-secondary);
+  --gap: clamp(14px, 2vw, 24px);
+  --solid: var(--color-deep, #1e1b3a);
+  --on-solid: #fff;
+  width: min(94%, 1080px);
+  margin: clamp(22px, 4vw, 52px) auto 60px;
+  padding: clamp(18px, 3vw, 36px);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: var(--rule);
+  border-radius: 30px;
+  box-shadow:
+    0 4px var(--bg-surface),
+    0 6px var(--border-subtle),
+    0 20px 48px #25194a18;
+  text-align: start;
+  & h1,
+  & h2,
+  & p {
+    color: inherit;
+    letter-spacing: normal;
+    text-align: start;
+    margin: 0;
+    max-width: none;
+  }
+  & h1 {
+    font: 700 clamp(26px, 3vw, 38px)/1.35 var(--round);
+  }
+  & h2 {
+    font: 650 20px/1.45 var(--round);
+  }
+  & p {
+    color: var(--quiet);
+    font: 450 15px/1.65 var(--round);
+    margin-top: 6px;
+  }
+  & a {
+    text-decoration: none;
+    color: inherit;
+  }
+  & :is(a, button):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  &
+    :is(
+      .overview-head,
+      .month-heading,
+      .month-controls,
+      .month-picker,
+      .chart-head,
+      .chart-head > div,
+      .calendar-key,
+      h2,
+      .calendar-key span,
+      .overview-new,
+      .day-item span,
+      .day-item > div,
+      .mood-line,
+      .mood-periods th span
+    ) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  & :is(.overview-head, .month-heading, .chart-head, .day-item > div) {
+    justify-content: space-between;
+  }
+  & .overview-head {
+    padding-bottom: var(--gap);
+    border-bottom: var(--rule);
+  }
+  & .overview-history {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 550;
+    color: var(--accent);
+    min-height: 40px;
+  }
+  & .overview-new {
+    padding: 10px 18px;
+    border-radius: 24px;
+    background: var(--solid);
+    color: var(--on-solid);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  & .overview-new:hover {
+    opacity: 0.88;
+  }
+  & .month-heading {
+    margin-block: var(--gap);
+  }
+  & .month-controls > a,
+  .overview-empty a {
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 6px;
+  }
+  & .month-picker {
+    border: var(--rule);
+    border-radius: 24px;
+    gap: 4px;
+  }
+  & .month-picker a {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+  & .month-picker a:hover {
+    background: var(--pond);
+  }
+  & .month-picker strong {
+    min-width: 142px;
+    text-align: center;
+    font-size: 16px;
+  }
+  & :is(.calendar-layout, .insight-layout) {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) minmax(265px, 30%);
+    align-items: start;
+  }
+  & section {
+    border: var(--rule);
+    border-radius: 22px;
+    padding: var(--gap);
+    min-width: 0;
+  }
+  & .month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  & .month-grid > b span:last-child,
+  & .day-moods span {
+    display: none;
+  }
+  & .month-grid > b {
+    font-size: 14px;
+    text-align: center;
+    padding: 0 0 8px;
+    color: var(--quiet);
+  }
+  & .month-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 72px;
+    border-radius: 16px;
+    font-size: 16px;
+    font-weight: 550;
+    background: var(--bg-canvas);
+    border: 1px solid transparent;
+  }
+  & .month-day[data-filled="true"] {
+    background: var(--tint);
+  }
+  & .month-day[data-today="true"] > span {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & .month-day:hover,
+  & .month-day[aria-current] {
+    border-color: var(--accent);
+    background: var(--pond);
+  }
+  & .month-day[aria-current] {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  & .month-day small,
+  .calendar-key b {
+    background: var(--solid);
+    color: var(--on-solid);
+    font: 550 11px/17px var(--round);
+    min-width: 17px;
+    text-align: center;
+    border-radius: 20px;
+  }
+  & .month-day small {
+    position: absolute;
+    top: 4px;
+    inset-inline-end: 4px;
+  }
+  & .day-moods {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  & .friend {
+    display: block;
+    width: 34px;
+    flex: none;
+  }
+  & .day-moods .friend {
+    width: 25px;
+  }
+  & .calendar-key {
+    margin-top: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 18px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+  & .calendar-key span {
+    gap: 5px;
+  }
+  & .calendar-key i {
+    width: 14px;
+    border-bottom: 2px solid var(--accent);
+  }
+  & .calendar-key .friend {
+    width: 24px;
+  }
+  & .day-summary {
+    background: var(--tint);
+    border-color: transparent;
+    overflow-wrap: anywhere;
+  }
+  & .day-summary > svg {
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  & .day-item {
+    display: block;
+    padding: 16px;
+    margin-top: 12px;
+    background: var(--bg-surface);
+    border-radius: 16px;
+    border: var(--rule);
+  }
+  & .day-item:hover {
+    border-color: var(--accent);
+  }
+  & .day-item > div {
+    font-size: 13px;
+    color: var(--quiet);
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  & .day-item .friend {
+    width: 22px;
+  }
+  & .day-item p {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  & .day-item > span {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-top: 12px;
+  }
+  & .overview-empty {
+    text-align: center;
+    padding-block: 30px;
+  }
+  & .overview-empty .friend {
+    width: 82px;
+    margin: auto;
+  }
+  & .overview-empty p {
+    text-align: center;
+    margin: 8px auto;
+  }
+  & .insight-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  & :is(.writing-chart, .writing-stats, .insight-tip) {
+    grid-column: 1/-1;
+  }
+  & .writing-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--tint);
+    border-radius: 20px;
+    padding: 20px 0;
+  }
+  & .writing-stats > div {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 10px;
+    text-align: center;
+  }
+  & .writing-stats > div + div {
+    border-inline-start: var(--rule);
+  }
+  & .writing-stats svg,
+  h2 svg {
+    color: var(--accent);
+  }
+  & .writing-stats strong {
+    font: 700 28px/1.25 var(--round);
+  }
+  & .writing-stats span {
+    grid-column: 1/-1;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  & .chart-head > div {
+    background: var(--bg-canvas);
+    padding: 3px;
+    border-radius: 22px;
+    gap: 0;
+  }
+  & .chart-head button {
+    font-size: 14px;
+    padding: 7px 14px;
+    border-radius: 20px;
+    color: var(--quiet);
+  }
+  & .chart-head button[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--pond);
+    font-weight: 650;
+  }
+  & .writing-bars {
+    height: 114px;
+    display: flex;
+    position: relative;
+    margin: 34px 0 32px;
+    background: repeating-linear-gradient(
+      0deg,
+      var(--border-subtle) 0 1px,
+      transparent 1px 33.33%
+    );
+  }
+  & .writing-bars a {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: end;
+    position: relative;
+  }
+  & .writing-bars i {
+    border-radius: 8px 8px 3px 3px;
+    width: 70%;
+    max-width: 26px;
+    background: var(--brand-periwinkle);
+  }
+  & .writing-bars i[data-empty="true"] {
+    background: var(--border-subtle);
+  }
+  & .writing-bars bdi {
+    position: absolute;
+    top: calc(100% + 4px);
+    font-size: 12px;
+    color: var(--quiet);
+  }
+  & .writing-bars a:is(:focus-visible, :hover) i {
+    background: var(--accent);
+  }
+  & .writing-bars a:is(:focus-visible, :hover)::after {
+    content: attr(data-count);
+    position: absolute;
+    top: -28px;
+    padding: 1px 6px;
+    background: var(--solid);
+    color: var(--on-solid);
+    font-size: 13px;
+    border-radius: 8px;
+    z-index: 1;
+  }
+  & [data-mood="0"] {
+    --mood: #76acec;
+  }
+  & [data-mood="1"] {
+    --mood: #f78a89;
+  }
+  & [data-mood="2"] {
+    --mood: #b49ae5;
+  }
+  & [data-mood="3"] {
+    --mood: #70be9f;
+  }
+  & [data-mood="4"] {
+    --mood: #f3bf49;
+  }
+  & .mood-line {
+    font-size: 15px;
+    margin-top: 14px;
+  }
+  & .mood-line span {
+    min-width: 72px;
+  }
+  & .mood-line > div {
+    flex: 1;
+    background: var(--tint);
+    height: 10px;
+    border-radius: 14px;
+  }
+  & .mood-line i {
+    display: block;
+    background: var(--mood);
+    height: 100%;
+    border-radius: inherit;
+  }
+  & .mood-line b {
+    min-width: 26px;
+    text-align: end;
+  }
+  & .mood-line small {
+    font-size: 13px;
+    min-width: 46px;
+    color: var(--quiet);
+    text-align: end;
+  }
+  & .mood-periods table {
+    margin-top: 14px;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  & .mood-periods th {
+    text-align: start;
+    font-weight: 550;
+  }
+  & .mood-periods .friend {
+    margin: auto;
+    width: 30px;
+  }
+  & .mood-periods th bdi {
+    font-size: 11px;
+    color: var(--quiet);
+  }
+  & .mood-periods td {
+    text-align: center;
+    width: 15%;
+    padding: 3px;
+  }
+  & .mood-periods td span {
+    display: block;
+    border-radius: 10px;
+    padding: 7px 0;
+    background: var(--bg-canvas);
+    color: var(--quiet);
+  }
+  & .mood-periods td span[data-filled="true"] {
+    background: color-mix(in srgb, var(--mood) 36%, var(--bg-surface));
+    color: var(--text-primary);
+    font-weight: 650;
+  }
+}
+[data-theme="dark"] #top.play .journal-overview {
+  --solid: var(--brand-periwinkle);
+  --on-solid: #1e1b3a;
+}
+@media (max-width: 940px) {
+  #top.play .journal-overview {
+    & :is(.calendar-layout, .insight-layout) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .overview-empty {
+      padding: 0;
+    }
+  }
+}
+@media (max-width: 660px) {
+  #top.play .journal-overview {
+    padding: 14px;
+    & .overview-head,
+    & .month-heading {
+      flex-wrap: wrap;
+    }
+    & .month-heading h1 {
+      font-size: 24px;
+    }
+    & .overview-new {
+      font-size: 14px;
+      padding: 8px 12px;
+    }
+    & .month-controls {
+      width: 100%;
+      justify-content: space-between;
+    }
+    & .month-picker {
+      flex: 1;
+      justify-content: space-between;
+    }
+    & .month-picker strong {
+      min-width: 0;
+      font-size: 14px;
+    }
+    & .month-picker a {
+      width: 32px;
+    }
+    & .month-controls > a {
+      font-size: 13px;
+      padding: 0;
+    }
+    & .calendar-sheet {
+      border: none;
+      padding: 0;
+    }
+    & .month-grid {
+      gap: 3px;
+    }
+    & .month-grid > b {
+      font-size: 12px;
+    }
+    & .month-day {
+      min-height: 56px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+    & .month-day[data-filled="true"] {
+      justify-content: flex-end;
+      padding-bottom: 4px;
+    }
+    & .month-day[data-filled="true"] > span {
+      font-size: 13px;
+      line-height: 16px;
+    }
+    & .month-day[data-filled="true"]:not(:has(.day-moods)) {
+      padding-bottom: 14px;
+    }
+    & .month-day small {
+      min-width: 13px;
+      font-size: 10px;
+      line-height: 13px;
+      top: 2px;
+      inset-inline-end: 1px;
+    }
+    & .day-moods .friend {
+      width: 18px;
+    }
+    & .day-moods span {
+      display: inline;
+      font-size: 10px;
+    }
+    & .day-moods bdi,
+    & .day-moods .friend:nth-child(2) {
+      display: none;
+    }
+    & .writing-stats {
+      grid-template-columns: 1fr 1fr;
+      row-gap: 14px;
+      padding: 14px 0;
+    }
+    & .writing-stats > div:nth-child(3) {
+      border: none;
+    }
+    & .chart-head {
+      flex-wrap: wrap;
+    }
+    & .mood-line {
+      gap: 5px;
+      font-size: 14px;
+    }
+    & .mood-line .friend {
+      width: 26px;
+    }
+    & .mood-line span {
+      min-width: 55px;
+    }
+    & .mood-periods td {
+      padding: 2px;
+    }
+    & .mood-periods .friend {
+      width: 23px;
+    }
+    & .mood-periods th span {
+      gap: 4px;
+      font-size: 12px;
+    }
+    & .mood-periods th svg {
+      display: none;
+    }
+    & h2 {
+      font-size: 18px;
+    }
+  }
+}
+@media (max-width: 560px) {
+  #top.play .journal-overview {
+    & .overview-new,
+    & .overview-history {
+      font-size: 13px;
+      gap: 4px;
+    }
+    & .overview-new {
+      padding-inline: 9px;
+    }
+    &:dir(rtl) .month-grid > b span:first-child {
+      display: none;
+    }
+    &:dir(rtl) .month-grid > b span:last-child {
+      display: inline;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journal-overview {
+    animation: overview-arrive 0.4s var(--ease-calm) backwards;
+  }
+  .journal-overview .writing-bars i {
+    transition: height 0.32s var(--ease-calm);
+  }
+  @keyframes overview-arrive {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+}

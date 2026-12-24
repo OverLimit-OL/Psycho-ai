@@ -1,5 +1,6 @@
 import { useRef, useLayoutEffect, useState, useEffect } from "react";
 import {
+  History,
   ChevronDown,
   Pin,
   PinOff,
@@ -97,6 +98,7 @@ export function Timeline({
     )
       rows.scrollTop = item.offsetTop;
   }, [active, ids, leaving]);
+  const historyLabel = t("سجل التدوينات", "Journal history");
   const label = trash
     ? t("استعادة", "Restore")
     : t("نقل للمحذوفات", "Move to trash");
@@ -147,6 +149,14 @@ export function Timeline({
       </div>
       <div className="library-label">
         <b>{trash ? t("المحذوفات", "Trash") : t("تدويناتي", "My entries")}</b>
+        <a
+          className="journal-history"
+          href="/history"
+          title={historyLabel}
+          aria-label={historyLabel}
+        >
+          <History size={19} aria-hidden="true" />
+        </a>
       </div>
       <div
         className="studio-pages"

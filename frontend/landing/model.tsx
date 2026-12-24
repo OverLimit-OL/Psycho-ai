@@ -34,6 +34,8 @@ export type Data = {
 export type Translator = (ar: string, en: string) => string;
 export const Context = createContext<{
   data: Data;
+  showFlame?: boolean;
+  streak?: number;
   t: Translator;
   lang: "ar" | "en";
 } | null>(null);

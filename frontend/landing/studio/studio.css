@@ -607,6 +607,18 @@
   position: relative;
   z-index: 7;
 }
+#top.play .studio .journal-history {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 20px;
+  color: var(--accent);
+}
+#top.play .studio .journal-history:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--pond);
+}
 .focused .studio-controls {
   border-color: transparent;
 }

@@ -1,0 +1,125 @@
+#top.play .profile-toggle.menu:has(.lit-avatar) {
+  position: relative;
+  background: none;
+  box-shadow: none;
+}
+.fire-menu {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  right: -1px;
+  bottom: -2px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--lilac);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+  width: 20px;
+  height: 20px;
+}
+.fire-menu svg {
+  width: 16px;
+  height: 16px;
+}
+
+#desk-options .writing-streak {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  margin-top: 3px;
+}
+#top.play .profile-toggle {
+  overflow: visible;
+}
+.psycho-avatar-plain,
+.psycho-cel-avatar-slot {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+}
+#top.play
+  :is(.psycho-avatar-plain, .psycho-cel-avatar-slot)
+  :is(.profile-avatar, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.psycho-cel-flame-wrapper {
+  position: relative;
+  display: inline-flex;
+  aspect-ratio: 120 / 128;
+  flex: none;
+  overflow: visible;
+  user-select: none;
+  isolation: isolate;
+}
+.psycho-cel-avatar-slot {
+  position: absolute;
+  left: 16.25%;
+  top: 21.484375%;
+  width: 67.5%;
+  aspect-ratio: 1;
+}
+#top.play .lit-avatar > .daily-fire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.cel-shard {
+  transform-box: fill-box;
+  transform-origin: center;
+  --drift: 3px;
+  --rise: -13px;
+}
+.shard-2,
+.shard-3 {
+  --drift: -3px;
+}
+.shard-3,
+.shard-4 {
+  --rise: -24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cel-shard {
+    animation: celShardRise 1.45s linear infinite;
+  }
+  .shard-2 {
+    animation-duration: 1.73s;
+    animation-delay: -1s;
+  }
+  .shard-3 {
+    animation-duration: 1.24s;
+    animation-delay: -0.35s;
+  }
+  .shard-4 {
+    animation-duration: 1.6s;
+    animation-delay: -0.95s;
+  }
+  .shard-5 {
+    animation-duration: 1.12s;
+    animation-delay: -0.8s;
+  }
+}
+@keyframes celShardRise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.65);
+  }
+  23% {
+    opacity: 1;
+    transform: translate(var(--drift), 0) scale(1);
+  }
+  55% {
+    opacity: 0.95;
+    transform: translate(calc(-0.35 * var(--drift)), calc(0.45 * var(--rise)))
+      scale(0.78);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), var(--rise)) scale(0.15);
+  }
+}

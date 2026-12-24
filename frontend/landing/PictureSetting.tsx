@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Camera, Upload, X, Check } from "lucide-react";
-import { Avatar } from "./Avatar";
+import { Avatar, ProfileAvatar } from "./Avatar";
 import { usePage } from "./model";
 import { moods } from "./studio/pages";
 import type { Picture, Change } from "./preferences";
@@ -12,7 +12,7 @@ export function PictureSetting({ picture, change }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <div className="picture-setting">
-      <Avatar picture={picture} />
+      <ProfileAvatar picture={picture} size={88} />
       <button aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Camera size={17} />
         {t("تغيير الصورة", "Change picture")}

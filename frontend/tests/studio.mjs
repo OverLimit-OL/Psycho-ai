@@ -264,7 +264,10 @@ try {
   await p.setViewportSize({ width: 1366, height: 900 });
   await p.waitForSelector(".page-library");
   const before = await p.locator(".page-open").count();
-  assert.equal(await p.locator(".library-label svg").count(), 0);
+  const historyLink = p.locator(".library-label .journal-history");
+  assert.equal(await historyLink.getAttribute("href"), "/history");
+  assert.equal(await historyLink.locator("svg").count(), 1);
+  assert.equal(await p.locator(".studio-controls .journal-history").count(), 0);
   for (let n = 0; n < 3; n++) await p.click(".library-new button:first-child");
   await p.fill(".studio-text", "   ");
   await p.click(".entry-type .style-trigger");

@@ -1,6 +1,65 @@
 export function settingsLeaves(layer: HTMLDivElement) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+  const falling = new Map<HTMLElement, Animation>();
+  let frame = 0;
+
+  function ignite(leaf: HTMLElement, x: number, y: number) {
+    falling.delete(leaf);
+    leaf.getAnimations().forEach((animation) => animation.cancel());
+    leaf.style.left = x + "px";
+    leaf.style.bottom = "auto";
+    leaf.style.top = y + "px";
+    leaf.style.transform = "none";
+    leaf.className = "burning-leaf";
+    const burn = leaf.animate(
+      [
+        { scale: 1, filter: "drop-shadow(0 0 3px #ff9d24)" },
+        { scale: 0.84, filter: "drop-shadow(0 0 6px #ff641c)", offset: 0.45 },
+        { scale: 0.2, opacity: 0, filter: "brightness(.45)" },
+      ],
+      { duration: 560, fill: "forwards" },
+    );
+    burn.onfinish = () => leaf.remove();
+  }
+
+  function checkHeat() {
+    frame = 0;
+    if (reduced.matches || !falling.size) return;
+    const fires = Array.from(
+      document.querySelectorAll(".lit-avatar"),
+      (avatar) => avatar.getBoundingClientRect(),
+    ).filter((r) => r.width && r.bottom > 0 && r.top < innerHeight);
+    if (fires.length) {
+      for (const [leaf, flight] of falling) {
+        // Delayed leaves still occupy their starting point while invisible.
+        if (
+          Number(flight.currentTime) <= Number(flight.effect?.getTiming().delay)
+        )
+          continue;
+        const rect = leaf.getBoundingClientRect();
+        const x = rect.left + rect.width / 2,
+          y = rect.top + rect.height / 2;
+        for (const fire of fires) {
+          const radius = fire.width / 2;
+          const dx = x - fire.left - radius,
+            dy = y - fire.top - radius;
+          const distance = Math.hypot(dx, dy);
+          if (distance > radius + rect.width * 0.35 + 7) continue;
+          // Keep a click directly on the avatar from obscuring the face.
+          const edge = Math.max(radius + 4, distance);
+          ignite(
+            leaf,
+            fire.left + radius + (distance ? dx / distance : 0) * edge,
+            fire.top + radius + (distance ? dy / distance : -1) * edge,
+          );
+          break;
+        }
+      }
+    }
+    if (falling.size) frame = requestAnimationFrame(checkHeat);
+  }
+
   // A label can forward another click to its input for the same gesture.
   let pendingClick = false;
   function start(event: PointerEvent) {
@@ -66,7 +125,15 @@ export function settingsLeaves(layer: HTMLDivElement) {
             transform: `translate(${x}px,${y}px) rotate(${tilt}rad) scaleY(${roll})`,
           };
         });
-        leaf.animate(frames, { duration, delay, fill: "backwards" });
+        const flight = leaf.animate(frames, {
+          duration,
+          delay,
+          fill: "backwards",
+        });
+        falling.set(leaf, flight);
+        flight.onfinish = () => falling.delete(leaf);
+        if (!frame && document.querySelector(".lit-avatar"))
+          frame = requestAnimationFrame(checkHeat);
       }
       const fade = leaf.animate([{ opacity: 1 }, { opacity: 0 }], {
         delay: delay + duration + 4000 + Math.random() * 3000,
@@ -83,6 +150,8 @@ export function settingsLeaves(layer: HTMLDivElement) {
   return () => {
     document.removeEventListener("pointerdown", start, true);
     document.removeEventListener("click", drop, true);
+    cancelAnimationFrame(frame);
+    falling.clear();
     layer
       .getAnimations({ subtree: true })
       .forEach((animation) => animation.cancel());

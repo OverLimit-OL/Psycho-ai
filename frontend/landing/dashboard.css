@@ -1469,3 +1469,47 @@
     }
   }
 }
+@media (min-width: 981px) {
+  #top.journal-home header:has([href="/insights"]) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    padding-inline: 12px;
+    & .play-brand {
+      margin-inline-start: 10px;
+    }
+    & .actions {
+      gap: 6px;
+    }
+    & nav:not(.drawer) a {
+      min-width: 0;
+      white-space: nowrap;
+      font-size: 15px;
+      padding-inline: 8px;
+      gap: 6px;
+    }
+  }
+}
+@media (min-width: 981px) and (max-width: 1199px) {
+  #top.journal-home header:has([href="/insights"]) {
+    & .actions {
+      gap: 4px;
+    }
+    & .profile-toggle:not(.menu) {
+      padding: 2px;
+    }
+    & nav:not(.drawer) a {
+      padding-inline: 6px;
+      font-size: 14px;
+      gap: 4px;
+    }
+  }
+}
+@media (min-width: 981px) and (max-width: 1130px) {
+  #top.journal-home header nav:not(.drawer):has([href="/insights"]) svg {
+    display: none;
+  }
+}
+@media (min-width: 981px) and (max-width: 1020px) {
+  #top.journal-home header nav:not(.drawer):has([href="/insights"]) a {
+    padding-inline: 3px;
+  }
+}

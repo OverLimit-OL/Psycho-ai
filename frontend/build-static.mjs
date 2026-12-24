@@ -50,6 +50,8 @@ const workspace = [
   "new-entry",
   "settings",
   "history",
+  "calendar",
+  "insights",
   "p/chat",
 ];
 for (const path of [

@@ -183,6 +183,22 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
   function patch(changes: Partial<Page>) {
     if (!current.current || current.current.id !== active) return;
     const p = { ...current.current, ...changes, updated: Date.now() };
+    if (
+      (p.text !== current.current.text && p.text.trim()) ||
+      (p.title !== current.current.title && p.title.trim())
+    ) {
+      const previous = current.current;
+      const last =
+        previous.writtenAt ??
+        (previous.text.trim() || previous.title.trim() ? previous.created : 0);
+      if (
+        last &&
+        new Date(last).toDateString() !== new Date(p.updated).toDateString()
+      ) {
+        p.priorWritingDays = [...(previous.priorWritingDays ?? []), last];
+      }
+      p.writtenAt = p.updated;
+    }
     current.current = p;
     if (draft) {
       if (!hasEntry(p)) {

@@ -17,6 +17,8 @@ export type Page = {
   folder: number; // Preserve previous local folder metadata.
   kind?: number;
   mood?: number;
+  writtenAt?: number;
+  priorWritingDays?: number[];
   created: number;
   updated: number;
   pinned: boolean;
@@ -40,9 +42,18 @@ export function hasEntry(p: Page) {
   );
 }
 const store = createStore("psychoai-studio-v1", "pages");
-export const clearPages = () => clear(store);
+function writingChanged(time: number) {
+  window.dispatchEvent(new CustomEvent("journal-writing", { detail: time }));
+}
+export async function clearPages() {
+  await clear(store);
+  writingChanged(0);
+}
 export const loadPages = () => values<Page>(store);
-export const savePage = (page: Page) => set(page.id, page, store);
+export async function savePage(page: Page) {
+  await set(page.id, page, store);
+  if (page.writtenAt) writingChanged(page.writtenAt);
+}
 export function categories(t: Translator) {
   return [
     t("تأمل", "Reflection"),
@@ -119,6 +130,7 @@ export function newPage(t: Translator, kind = 0, template = 0): Page {
     title: template ? name : "",
     content: { type: "doc", content },
     text: blocks.join("\n"),
+    writtenAt: 0,
     created: Date.now(),
     updated: Date.now(),
     folder: 0,

@@ -3,6 +3,7 @@ export type Exchange = { user: string; assistant: string };
 export type Hex = `#${string}`;
 export type Picture = number | string | null;
 export type Options = {
+  flameFrame: boolean;
   fallingLeaves: boolean;
   picture: Picture;
   customColors: Hex[];
@@ -19,6 +20,7 @@ export type Change = (update: Partial<Options>) => boolean;
 const key = "psychoai.preview.preferences.v1";
 const today = () => new Date().toDateString();
 const defaults: Options = {
+  flameFrame: true,
   fallingLeaves: true,
   picture: null,
   color: "periwinkle",

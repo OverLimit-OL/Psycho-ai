@@ -1,10 +1,12 @@
-import { Avatar } from "./Avatar";
+import { ProfileAvatar } from "./Avatar";
 import type { Picture } from "./preferences";
 import type { DayPeriod } from "./moodPrompts";
 import { BurgerIcon, DrawerLink } from "./MobileMenu";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  CalendarDays,
+  ChartNoAxesColumn,
   ChevronDown,
   House,
   LogOut,
@@ -34,6 +36,22 @@ function useJournalLinks() {
       icon: BookOpen,
       current: ["write", "reader", "archive"].includes(data.view),
     },
+    ...(data.props.staticPreview
+      ? [
+          {
+            href: "/insights",
+            label: t("الإحصاءات", "Insights"),
+            icon: ChartNoAxesColumn,
+            current: data.view === "insights",
+          },
+          {
+            href: "/calendar",
+            label: t("التقويم", "Calendar"),
+            icon: CalendarDays,
+            current: data.view === "calendar",
+          },
+        ]
+      : []),
   ];
 }
 export function JournalLinks() {
@@ -46,9 +64,30 @@ export function JournalLinks() {
 }
 const smallHeader = matchMedia("(max-width:980px)");
 export function AccountMenu({ picture }: { picture: Picture }) {
-  const { data, t, lang } = usePage();
+  const { data, t, lang, showFlame, streak = 0 } = usePage();
   const dir = lang === "ar" ? "rtl" : "ltr";
   const links = useJournalLinks();
+  const days = streak.toLocaleString("ar-EG");
+  const identity = (
+    <span>
+      <bdi>{data.name}</bdi>
+      {streak > 0 && (
+        <small className="writing-streak">
+          🔥{" "}
+          {t(
+            streak === 1
+              ? "يوم واحد"
+              : streak === 2
+                ? "يومان متتاليان"
+                : streak <= 10
+                  ? `${days} أيام متتالية`
+                  : `${days} يومًا متتاليًا`,
+            `${streak}-day streak`,
+          )}
+        </small>
+      )}
+    </span>
+  );
   const signOut = {
     href: "/logout",
     label: t("تسجيل الخروج", "Sign out"),
@@ -109,10 +148,19 @@ export function AccountMenu({ picture }: { picture: Picture }) {
         onClick={() => setOpen(!open)}
       >
         {mobile ? (
-          <BurgerIcon />
+          showFlame ? (
+            <>
+              <ProfileAvatar picture={picture} />
+              <span className="fire-menu">
+                <BurgerIcon />
+              </span>
+            </>
+          ) : (
+            <BurgerIcon />
+          )
         ) : (
           <>
-            <Avatar picture={picture} />
+            <ProfileAvatar picture={picture} />
             <ChevronDown size={15} />
           </>
         )}
@@ -126,8 +174,8 @@ export function AccountMenu({ picture }: { picture: Picture }) {
             onClick={() => setOpen(false)}
           >
             <strong dir={dir}>
-              <Avatar picture={picture} />
-              <bdi>{data.name}</bdi>
+              <ProfileAvatar picture={picture} />
+              {identity}
             </strong>
             {[...links, settings].map((link) => (
               <DrawerLink key={link.href} dir={dir} {...link} />
@@ -139,8 +187,8 @@ export function AccountMenu({ picture }: { picture: Picture }) {
         ) : (
           <div id="desk-options" dir={dir} onClick={() => setOpen(false)}>
             <strong>
-              <Avatar picture={picture} />
-              <bdi>{data.name}</bdi>
+              <ProfileAvatar picture={picture} />
+              {identity}
             </strong>
             {[settings, signOut].map(({ href, icon: Icon, label }) => (
               <a key={href} href={href}>
