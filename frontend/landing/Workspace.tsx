@@ -29,9 +29,28 @@ import { Dashboard } from "./Dashboard";
 
 import type { StudioHandle } from "./studio/Studio";
 import { usePreferences } from "./preferences";
+const Archive = lazy(() => import("./Archive"));
 const Preferences = lazy(() => import("./Preferences"));
 const NewEntry = lazy(() => import("./NewEntry"));
 const Studio = lazy(() => import("./studio/Studio"));
+
+function workspaceTarget(path: string) {
+  switch (path) {
+    case "/n/chat":
+    case "/write":
+      return "write";
+    case "/history":
+      return "archive";
+    case "/p/chat":
+      return "reader";
+    case "/settings":
+      return "settings";
+    case "/new-entry":
+      return "new-entry";
+    case "/dashboard":
+      return "dashboard";
+  }
+}
 
 export function Workspace({ data: initial }: { data: Data }) {
   const studio = useRef<StudioHandle>(null);
@@ -51,8 +70,9 @@ export function Workspace({ data: initial }: { data: Data }) {
     name: (initial.props.staticPreview && prefs.name) || initial.name,
   };
   const chatting = view === "new-entry";
+  const archive = view === "archive" || view === "reader";
   const journal =
-    chatting || settings || view === "dashboard" || view === "write";
+    archive || chatting || settings || view === "dashboard" || view === "write";
   const preview = journal && initial.props.staticPreview;
 
   useEffect(() => {
@@ -63,15 +83,8 @@ export function Workspace({ data: initial }: { data: Data }) {
         return;
       }
       setSection(location.search);
-      setView(
-        /^\/new-entry(?:\.html)?\/?$/.test(location.pathname)
-          ? "new-entry"
-          : /^\/settings(?:\.html)?\/?$/.test(location.pathname)
-            ? "settings"
-            : /^\/write(?:\.html)?\/?$/.test(location.pathname)
-              ? "write"
-              : "dashboard",
-      );
+      const path = location.pathname.replace(/(?:\.html)?\/?$/, "");
+      setView(workspaceTarget(path) ?? "dashboard");
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -125,15 +138,19 @@ export function Workspace({ data: initial }: { data: Data }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = en ? "ltr" : "rtl";
-    document.title = chatting
-      ? t("فضفضة", "Talk it through") + " · PsychoAI"
-      : settings
-        ? t("الإعدادات", "Settings") + " · PsychoAI"
-        : view === "write"
-          ? t("يومياتي", "My journal") + " · PsychoAI"
-          : (document
-              .querySelector(".workspace h1")
-              ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
+    document.title = archive
+      ? (view === "reader"
+          ? t("قراءة التدوينة", "Read entry")
+          : t("سجل التدوينات", "Journal history")) + " · PsychoAI"
+      : chatting
+        ? t("فضفضة", "Talk it through") + " · PsychoAI"
+        : settings
+          ? t("الإعدادات", "Settings") + " · PsychoAI"
+          : view === "write"
+            ? t("يومياتي", "My journal") + " · PsychoAI"
+            : (document
+                .querySelector(".workspace h1")
+                ?.textContent?.split(/[،,]/)[0] || "") + " · PsychoAI";
     try {
       localStorage.setItem("psychoai.lang", lang);
     } catch {}
@@ -143,7 +160,9 @@ export function Workspace({ data: initial }: { data: Data }) {
       <div
         id={playful ? "top" : undefined}
         data-arrival={
-          preview && ["dashboard", "new-entry", "write"].includes(from) && !settings
+          preview &&
+          ["dashboard", "new-entry", "write"].includes(from) &&
+          !settings
             ? from + "-to-" + view
             : undefined
         }
@@ -159,16 +178,8 @@ export function Workspace({ data: initial }: { data: Data }) {
                   link.origin !== location.origin
                 )
                   return;
-                const writing =
-                  link.pathname === "/n/chat" || link.pathname === "/write";
-                const configuring = link.pathname === "/settings";
-                const chat = link.pathname === "/new-entry";
-                if (
-                  chat ||
-                  configuring ||
-                  writing ||
-                  link.pathname === "/dashboard"
-                ) {
+                const target = workspaceTarget(link.pathname);
+                if (target) {
                   if (
                     event.metaKey ||
                     event.ctrlKey ||
@@ -178,30 +189,18 @@ export function Workspace({ data: initial }: { data: Data }) {
                     return;
                   event.preventDefault();
                   if (studio.current?.hasPending()) return;
-                  const target = chat
-                    ? "new-entry"
-                    : configuring
-                      ? "settings"
-                      : writing
-                        ? "write"
-                        : "dashboard";
+                  const writing = target === "write";
                   const url =
-                    configuring || chat
-                      ? link.pathname + link.search
-                      : writing
-                        ? link.hash
-                          ? "/write" + link.hash
-                          : link.pathname === "/write"
-                            ? link.pathname + link.search
-                            : "/write?new=1"
-                        : "/dashboard";
+                    link.pathname === "/n/chat"
+                      ? "/write" + (link.hash || "?new=1")
+                      : link.pathname + link.search + link.hash;
                   if (view === target && writing) {
                     if (link.search) studio.current?.newEntry();
                     else studio.current?.showTimeline();
                   }
                   if (
                     view !== target ||
-                    (configuring && link.search !== section)
+                    (!writing && link.search !== section)
                   ) {
                     setSection(link.search);
                     history.pushState(null, "", url);
@@ -310,6 +309,10 @@ export function Workspace({ data: initial }: { data: Data }) {
           {!playfulAuth && <Messages />}
           {auth ? (
             <Auth playful={playfulAuth} />
+          ) : archive ? (
+            <Suspense fallback={null}>
+              <Archive reader={view === "reader"} search={section} />
+            </Suspense>
           ) : chatting ? (
             <Suspense fallback={null}>
               <NewEntry
@@ -666,7 +669,13 @@ function Auth({ playful }: { playful: boolean }) {
                     className="under"
                     target="_blank"
                     rel="noreferrer"
-                    href={playful ? "/?concept=play#data" : "/#data"}
+                    href={
+                      data.props.staticPreview
+                        ? "/privacy"
+                        : playful
+                          ? "/?concept=play#data"
+                          : "/#data"
+                    }
                   >
                     {t(
                       "توضيح استخدام البيانات وحدود التحليل",

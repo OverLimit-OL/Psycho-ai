@@ -33,6 +33,7 @@ import "./guide.css";
 import { Insight, Privacy, Review, Moods, FaqEntry } from "./Previews";
 import "./landing.css";
 import { Licenses } from "./Licenses";
+import { Information } from "./Information";
 import { Workspace } from "./Workspace";
 
 import susSound from "./sus.mp3";
@@ -803,7 +804,8 @@ function Landing() {
           src="/static/identity/logo-ink.svg"
           alt="PsychoAI"
         />
-        <a href="#data" dir={textDir}>
+        <a href="/help" dir={textDir}>{t("المساعدة","Help")}</a>
+        <a href="/privacy" dir={textDir}>
           {privacy}
         </a>
         <a href="/licenses" dir={textDir}>{t("التراخيص", "Licenses")}</a>
@@ -817,9 +819,10 @@ function Landing() {
 }
 const payload = document.getElementById("view-data");
 const data = payload && JSON.parse(payload.textContent!);
-function LicensesPage() {
+function InformationPage() {
   const { english, switchLanguage, lang, textDir, t } = usePageLanguage(true);
-  const title = t("التراخيص والمساهمون", "Licenses & credits");
+  const privacy = data.view === "privacy";
+  const title = privacy ? t("الخصوصية","Privacy") : data.view === "help" ? t("مركز المساعدة","Help center") : t("التراخيص والمساهمون", "Licenses & credits");
   useLayoutEffect(() => { document.title = title + " · PsychoAI"; }, [title]);
   return (
     <div id="top" className="play licenses-page">
@@ -833,15 +836,17 @@ function LicensesPage() {
           <ThemePicker lang={lang} onOpen={() => {}} />
         </div>
       </header>
-      <Licenses {...data.props} title={title} dir={textDir} t={t} />
+      {data.view === "licenses" ?
+        <Licenses {...data.props} title={title} dir={textDir} t={t} /> :
+        <Information title={title} dir={textDir} t={t} privacy={privacy} />}
     </div>
   );
 }
 createRoot(document.getElementById("root")!).render(
   catRoute ? (
     <CatNotFound />
-  ) : data?.view === "licenses" ? (
-    <LicensesPage />
+  ) : ["licenses","help","privacy"].includes(data?.view) ? (
+    <InformationPage />
   ) : data ? (
     <Workspace data={data} />
   ) : (

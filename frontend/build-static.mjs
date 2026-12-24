@@ -43,24 +43,32 @@ const html = readFileSync(join(landing, "index.html"), "utf8")
     </script>`,
   );
 writeFileSync(join(site, "index.html"), html);
-for (const view of [
-  "login",
-  "register",
-  "licenses",
+mkdirSync(join(site, "p"), { recursive: true });
+const workspace = [
   "dashboard",
   "write",
   "new-entry",
   "settings",
+  "history",
+  "p/chat",
+];
+for (const path of [
+  "login",
+  "register",
+  "licenses",
+  "help",
+  "privacy",
+  ...workspace,
 ]) {
   const data = {
-    view,
+    view: path === "p/chat" ? "reader" : path === "history" ? "archive" : path,
     csrf: "",
-    name: ["dashboard", "write", "new-entry", "settings"].includes(view) ? "Nour Ahmed" : "",
-    email: view === "settings" ? "nour@example.com" : "",
+    name: workspace.includes(path) ? "Nour Ahmed" : "",
+    email: path === "settings" ? "nour@example.com" : "",
     messages: [],
     props: { staticPreview: true },
   };
-  if (view === "licenses") {
+  if (path === "licenses") {
     data.props.project = readFileSync(join(root, "LICENSE"), "utf8");
     const bundled = JSON.parse(
       readFileSync(join(landing, "software-licenses.json"), "utf8"),
@@ -90,16 +98,28 @@ for (const view of [
     }
   }
   // The lazy editor imports /site.js. Use the identical module URL to share React.
-  const shell = ["dashboard", "write", "new-entry", "settings"].includes(view)
+  const shell = workspace.includes(path)
     ? html.replace(`/site.js?v=${id}`, "/site.js")
     : html;
   writeFileSync(
-    join(site, view + ".html"),
+    join(site, path + ".html"),
     shell.replace(
       '<div id="root">',
       () =>
         `<script type="application/json" id="view-data">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script><div id="root">`,
     ),
+  );
+}
+const shortcuts = {
+  "setup-api-key": "/settings?section=ai",
+  edit: "/settings?section=account",
+  "n/chat": "/write?new=1",
+};
+mkdirSync(join(site, "n"), { recursive: true });
+for (const [path, target] of Object.entries(shortcuts)) {
+  writeFileSync(
+    join(site, path + ".html"),
+    `<!doctype html><meta charset="utf-8"><script>location.replace("${target}"+location.hash)</script>`,
   );
 }
 writeFileSync(
@@ -110,10 +130,9 @@ writeFileSync(
       routes: [
         { src: "/admin/?", dest: "/index.html", status: 404 },
         { src: "/licenses/?", dest: "/licenses.html" },
-        { src: "/settings/?", dest: "/settings.html" },
-        { src: "/new-entry/?", dest: "/new-entry.html" },
-        { src: "/write/?", dest: "/write.html" },
-        { src: "/dashboard/?", dest: "/dashboard.html" },
+        ...[...workspace, "help", "privacy", ...Object.keys(shortcuts)].map(
+          (path) => ({ src: "/" + path + "/?", dest: "/" + path + ".html" }),
+        ),
         { src: "/login/?", dest: "/login.html" },
         { src: "/register/?", dest: "/register.html" },
         { handle: "filesystem" },

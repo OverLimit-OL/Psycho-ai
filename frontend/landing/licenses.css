@@ -158,3 +158,44 @@
     display: block;
   }
 }
+.info-page > .friend {
+  display: block;
+  width: 84px;
+  margin: 0 auto 10px;
+}
+.info-page summary {
+  justify-content: space-between;
+  cursor: pointer;
+}
+.info-page summary svg {
+  flex: none;
+}
+.info-page details[open] summary svg {
+  transform: rotate(180deg);
+}
+#top.play .info-page p {
+  line-height: 1.85;
+  margin-block: 6px 14px;
+  font-size: 16px;
+}
+#top.play .info-page a,
+#top.play .info-links a {
+  color: var(--accent);
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  gap: 5px;
+}
+.info-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 20px;
+  font-size: 15px;
+}
+.info-page .info-links {
+  justify-content: center;
+}

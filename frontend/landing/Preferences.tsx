@@ -496,9 +496,13 @@ function Account({
           followDevice={() => choose("system")}
         />
         <CustomColors key={prefs.color} prefs={prefs} change={change} />
+        <div className="info-links">
+          <a href="/help" target="_blank" rel="noopener noreferrer">{t("المساعدة","Help")}</a>
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">{t("الخصوصية","Privacy")}</a>
         <a className="licenses-link" href="/licenses" target="_blank" rel="noopener noreferrer">
           {t("التراخيص والمساهمون", "Licenses & credits")} <ArrowUpRight size={16} />
         </a>
+        </div>
       </section>
       <section className="pref-card">
         <h2>

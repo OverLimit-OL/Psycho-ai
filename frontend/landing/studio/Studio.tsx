@@ -150,6 +150,11 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
           last = sessionStorage.getItem("studio.active") || "";
         } catch {}
         const prompt = readPrompt(location.hash);
+        const requested = new URLSearchParams(location.search).get("entry");
+        if (requested) {
+          last = requested;
+          history.replaceState(null, "", location.pathname);
+        }
         const previous = rows.find((p) => !p.trash && (!last || p.id === last));
         setPages(rows);
         if (

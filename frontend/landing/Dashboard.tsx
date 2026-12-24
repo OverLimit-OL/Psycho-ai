@@ -30,8 +30,10 @@ import {
   type Translator,
 } from "./model";
 import "./dashboard.css";
+import { useJournalRows } from "./useJournalRows";
+import { entryTitle, moods } from "./studio/pages";
 
-function sampleEntries(t: Translator, today: string): Entry[] {
+export function sampleEntries(t: Translator, today: string): Entry[] {
   const notes = [
     t(
       "مشيت مع صديقي بعد العمل ونسيت الوقت ونحن نتحدث.",
@@ -419,17 +421,51 @@ function EntryMood({ entry, marks }: { entry: Entry; marks: Set<string> }) {
 }
 
 function Recent({ entries, marks }: { entries: Entry[]; marks: Set<string> }) {
-  const { lang, t } = usePage();
+  const { lang, t, data } = usePage();
+  const local = useJournalRows();
+  const samples = data.props.staticPreview && local?.length === 0;
   return (
     <section className="recent-pages">
       <div className="panel-line">
-        <h2>{t("آخر التدوينات", "Recent entries")}</h2>
-        <a href="/history">
+        <h2>
+          {samples
+            ? t("تدوينات تجريبية", "Sample entries")
+            : t("آخر التدوينات", "Recent entries")}
+        </h2>
+        <a href={samples ? "/history?samples=1" : "/history"}>
           {t("عرض الكل", "View all")}
           {lang === "ar" ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
         </a>
       </div>
-      {!entries.length ? (
+      {local?.length ? (
+        local.slice(0, 3).map((page) => (
+          <a
+            className="page-row"
+            key={page.id}
+            href={"/p/chat?chpaV1=" + encodeURIComponent(page.id)}
+          >
+            <time dateTime={dateKey(new Date(page.updated))}>
+              {new Date(page.updated).toLocaleDateString(lang, {
+                day: "numeric",
+                month: "short",
+              })}
+            </time>
+            <span dir="auto">
+              {page.title.trim() || page.text.trim() || entryTitle(page, lang)}
+            </span>
+            {page.mood !== undefined && (
+              <span className="entry-mood">{moods(t)[page.mood]}</span>
+            )}
+            <ChevronRight size={18} />
+          </a>
+        ))
+      ) : data.props.staticPreview && !samples ? (
+        <p role="status">
+          {local === null
+            ? t("تعذّر فتح اليوميات.", "Couldn’t open this journal.")
+            : t("جارٍ فتح يومياتك…", "Opening your journal…")}
+        </p>
+      ) : !entries.length ? (
         <div className="blank-pages">
           <BookOpen size={32} />
           <strong>
@@ -466,7 +502,7 @@ function Recent({ entries, marks }: { entries: Entry[]; marks: Set<string> }) {
 }
 
 const metrics = ["stress", "anxiety", "depression"] as const;
-function dateKey(day: Date) {
+export function dateKey(day: Date) {
   return [
     String(day.getFullYear()).padStart(4, "0"),
     String(day.getMonth() + 1).padStart(2, "0"),
@@ -552,7 +588,7 @@ function RangePicker({ week }: { week: Week }) {
   );
 }
 function WeekView({ entries, week }: { entries: Entry[]; week: Week }) {
-  const { t, lang } = usePage();
+  const { t, lang, data } = usePage();
   const [metric, setMetric] = useState(0);
   const labels = metricLabels(t);
   const current = dateKey(week.days[6]) === week.today;
@@ -623,6 +659,7 @@ function WeekView({ entries, week }: { entries: Entry[]; week: Week }) {
         ))}
       </div>
       <small>
+        {data.props.staticPreview && t("بيانات تجريبية. ", "Sample data. ")}
         {days.some((day) => day.mean !== null)
           ? t(
               "متوسط التحليل اليومي من 10. الشرطة تعني عدم وجود تدوينة.",
