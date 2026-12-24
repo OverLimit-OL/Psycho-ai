@@ -26,6 +26,8 @@ from itsdangerous import URLSafeTimedSerializer, BadData
 
 
 
+if os.getenv("PYTHON_DOTENV_DISABLED") != "1":
+    load_dotenv(Path(__file__).with_name(".env.local"))
 load_dotenv()
 
 conn = sqlite3.connect('iv_moha_2FK.db', check_same_thread=False)
@@ -579,6 +581,27 @@ app.config.update(
     ADMIN_EMAIL=os.getenv("ADMIN_EMAIL", "").strip().lower(),
     ADMIN_PASSWORD_HASH=os.getenv("ADMIN_PASSWORD_HASH", ""),
 )
+# Opt-in development proxy. Only forward local admin requests, before
+# Flask opens an unrelated user session. Explicit admin settings take precedence.
+if (os.getenv("PSYCHOAI_LOCAL_ADMIN") == "1"
+        and not app.config["ADMIN_EMAIL"] and not app.config["ADMIN_PASSWORD_HASH"]):
+    from werkzeug.middleware.http_proxy import ProxyMiddleware
+
+    class LocalAdmin(ProxyMiddleware):
+        def __call__(self, environ, start_response):
+            path = environ["PATH_INFO"]
+            if (environ.get("REMOTE_ADDR") in ("127.0.0.1", "::1")
+                    and environ.get("SERVER_PORT") != "5196"
+                    and re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?",
+                                     environ.get("HTTP_HOST", ""))
+                    and re.fullmatch(r"/admin-(login|dashboard|users|keys|logout|delete-user/[0-9]+)", path)):
+                return self.proxy_to(self.targets["/admin/"], path, "")(environ, start_response)
+            return self.app(environ, start_response)
+
+    app.wsgi_app = LocalAdmin(app.wsgi_app, {
+        "/admin/": {"target": "http://127.0.0.1:5196", "host": None}
+    })
+
 _admin_failures = {}
 _admin_lock = Lock()
 

@@ -189,9 +189,9 @@ User deletion requires the exact account email and the administrator password. I
 
 ### Local preview ports
 
-The local previews share the admin service running on loopback port 5196. Open `/admin-login` on 5193, 5194, 5195 or 5196. The address stays on the selected port. The admin pages always manage the 5196 database and shared provider configuration. The other previews keep their own journal origins and account data. Browsers share cookies across ports on the same hostname, so signing out of admin on one port also signs out of admin on the others.
+The local previews share the admin service running on loopback port 5196. Open `/admin-login` on 5000, 5193, 5194, 5195 or 5196. The address stays on the selected port. The admin pages always manage the 5196 database and shared provider configuration. The other previews keep their own journal origins and account data. Browsers share cookies across ports on the same hostname, so signing out of admin on one port also signs out of admin on the others.
 
-For the static preview, `PSYCHOAI_LOCAL_ADMIN=1 npm run preview:studio` in `frontend/` enables the local proxy. The built static site contains no admin backend. For the guest and account previews run `frontend/preview-flask.py` with port 5194 or 5195 from the corresponding private runtime directory using absolute paths to the project interpreter and script. Back up each database outside its runtime directory before replacing a preview service. The admin service must be running for these local proxies to work.
+For a local Flask launch, set `PSYCHOAI_LOCAL_ADMIN=1` in the untracked `.env.local` file to use the 5196 service on loopback. Explicit admin credentials take precedence. Leave this flag unset outside local development. For the static preview, `PSYCHOAI_LOCAL_ADMIN=1 npm run preview:studio` in `frontend/` enables the local proxy. The built static site contains no admin backend. For the guest and account previews run `frontend/preview-flask.py` with port 5000, 5194 or 5195 from the corresponding private runtime directory using absolute paths to the project interpreter and script. Back up each database outside its runtime directory before replacing a preview service. The admin service must be running for these local proxies to work.
 
 ### Shared AI keys and usage
 
