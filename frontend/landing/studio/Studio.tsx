@@ -1,3 +1,4 @@
+import { scoped } from "../accountScope";
 import { SoundButton } from "../NatureSounds";
 import { useEffect, useState, useRef, useImperativeHandle } from "react";
 import {
@@ -119,7 +120,7 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
     current.current = p;
     select(p.id);
     try {
-      sessionStorage.setItem("studio.active", p.id);
+      sessionStorage.setItem(scoped("studio.active"), p.id);
     } catch {}
   }
   function start(p: Page) {
@@ -147,7 +148,7 @@ export default function Studio({ ref }: { ref: React.Ref<StudioHandle> }) {
         rows.sort((a, b) => b.updated - a.updated);
         let last = "";
         try {
-          last = sessionStorage.getItem("studio.active") || "";
+          last = sessionStorage.getItem(scoped("studio.active")) || "";
         } catch {}
         const prompt = readPrompt(location.hash);
         const params = new URLSearchParams(location.search);

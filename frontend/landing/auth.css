@@ -235,6 +235,7 @@
 #top.account .under:hover {
   color: var(--text-primary);
 }
+.account .auth-guest,
 .account .authBody > a {
   display: block;
   width: fit-content;

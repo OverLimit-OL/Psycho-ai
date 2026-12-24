@@ -1,3 +1,4 @@
+import { scoped } from "./accountScope";
 import { ChatHistory } from "./ChatHistory";
 import {
   saveThread,
@@ -64,7 +65,7 @@ function Conversation({
   initial?: Thread;
   end: (thread?: Thread) => void;
 }) {
-  const { t, lang } = usePage();
+  const { t, lang, data } = usePage();
   const [hour, setHour] = useState(() => new Date().getHours());
   useEffect(() => {
     const url = new URL(location.href);
@@ -268,7 +269,7 @@ function Conversation({
         },
       });
       try {
-        sessionStorage.setItem("studio.active", page.id);
+        sessionStorage.setItem(scoped("studio.active"), page.id);
       } catch {}
       if (log.current) onSaved();
     } catch {
@@ -309,7 +310,7 @@ function Conversation({
       : provider === "backup"
         ? t("المحرك البديل", "Backup AI")
         : connected
-          ? t("ضيف", "Guest") + " · " + prefs.left + "/10"
+          ? (data.props.account ? t("مشترك","Shared") : t("ضيف", "Guest")) + " · " + prefs.left + "/10"
           : t("Gemini • مشترك", "Gemini • Shared");
   const temporaryHint = t(
     "لا تُحفظ في سجل المحادثات",

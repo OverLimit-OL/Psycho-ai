@@ -213,7 +213,7 @@ try {
   await p
     .locator(".reflection-flow")
     .screenshot({ path: "../output/playwright/analysis-flow.png" });
-  await go("/history");
+  await go("/account/history");
   await p.waitForSelector(".story");
   assert.equal(await p.locator(".story").count(), 1);
   await p.click(".story");
@@ -227,7 +227,7 @@ try {
   await p.waitForSelector(".live-reflection", { state: "detached" });
   await p.click("fieldset button[type=button]");
   assert.equal(await p.inputValue("textarea"), "A quiet day");
-  await go("/history");
+  await go("/account/history");
   await p.waitForSelector(".story");
   assert.equal(await p.locator(".story").count(), 1);
   assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import { scoped } from "./accountScope";
 import { connected, personalKey, verifyGuest } from "./localAI";
 import { useEffect, useSyncExternalStore } from "react";
 export type Exchange = { user: string; assistant: string; mermaid?: string };
@@ -18,7 +19,7 @@ export type Options = {
   left: number;
 };
 export type Change = (update: Partial<Options>) => boolean;
-const key = "psychoai.preview.preferences.v1";
+const key = scoped("psychoai.preview.preferences.v1");
 const today = () => new Date().toDateString();
 const defaults: Options = {
   flameFrame: true,

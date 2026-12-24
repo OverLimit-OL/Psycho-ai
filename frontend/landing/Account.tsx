@@ -235,15 +235,49 @@ export function PasswordHelp() {
           <input name="remember" type="checkbox" />
           {t("تذكّرني على هذا الجهاز", "Remember me")}
         </label>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="password-help"
-          className="under"
-          onClick={() => set(!open)}
-        >
-          {t("نسيت كلمة المرور؟", "Forgot password?")}
-        </button>
+        {data.props.recovery ? (
+          <button
+            className="under"
+            type="submit"
+            formAction="/forgot-password"
+            formNoValidate
+            onClick={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget.form!;
+              const email = form.elements.namedItem(
+                "email",
+              ) as HTMLInputElement;
+              if (!email.reportValidity()) return;
+              const recovery = document.createElement("form");
+              recovery.method = "post";
+              recovery.action = "/forgot-password";
+              for (const [name, value] of [
+                ["email", email.value],
+                ["csrf_token", data.csrf],
+              ]) {
+                const field = document.createElement("input");
+                field.type = "hidden";
+                field.name = name;
+                field.value = value;
+                recovery.append(field);
+              }
+              document.body.append(recovery);
+              recovery.submit();
+            }}
+          >
+            {t("نسيت كلمة المرور؟", "Forgot password?")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="password-help"
+            className="under"
+            onClick={() => set(!open)}
+          >
+            {t("نسيت كلمة المرور؟", "Forgot password?")}
+          </button>
+        )}
       </div>
       <small className="password-help" id="password-help" hidden={!open}>
         {t(

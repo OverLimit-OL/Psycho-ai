@@ -1,14 +1,21 @@
-from flask import Flask, render_template, redirect, request, url_for, session, make_response, jsonify, flash
+from flask import abort, g, Flask, render_template, redirect, request, session, make_response, jsonify, flash
 from flask_session import Session
-from datetime import datetime, timedelta, date
+from datetime import timedelta, date
 import sqlite3, os, uuid, re, csv, io
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 from base_ai.service import service
 from flask_wtf import CSRFProtect
+from flask_wtf.csrf import CSRFError
 from google.oauth2 import id_token
 from google.auth.transport import requests
+from google.auth.exceptions import GoogleAuthError
 import logging
+import ssl
+import smtplib
+import time
+from email.message import EmailMessage
+from itsdangerous import URLSafeTimedSerializer, BadData
 
 
 
@@ -46,12 +53,26 @@ db.execute('''CREATE TABLE IF NOT EXISTS history (
     FOREIGN KEY (user_id) REFERENCES users(id)
 )''')
 
+db.execute("""CREATE TABLE IF NOT EXISTS account_sessions (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    workspace TEXT NOT NULL UNIQUE,
+    revision INTEGER NOT NULL DEFAULT 0,
+    requested INTEGER NOT NULL DEFAULT 0,
+    legacy_owner TEXT,
+    google_sub TEXT UNIQUE
+)""")
+# Only pre-existing accounts may claim browser records keyed by an old email.
+# Accounts created after this migration are always assigned a random namespace.
+db.execute("""INSERT OR IGNORE INTO account_sessions(user_id, workspace, legacy_owner)
+           SELECT id, lower(hex(randomblob(16))), email FROM users""")
 conn.commit()
+conn.execute("PRAGMA foreign_keys=ON")
 
 app = Flask(__name__)
 app.config["SESSION_PERMANENT"] = False
 app.config["SESSION_TYPE"] = "filesystem"
-app.config['SECRET_KEY'] = str(uuid.uuid4())
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY') or str(uuid.uuid4())
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 Session(app)
 csrf = CSRFProtect(app)
 # The reflection API uses its own non-cookie challenge header.
@@ -64,7 +85,7 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
-    SESSION_COOKIE_SECURE=False
+    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE") == "1"
 )
 
 
@@ -72,85 +93,68 @@ app.config.update(
 def main():
     return render_template('home.html')
 
-@app.route('/<x>/chat', methods=['GET', 'POST'])
-def chat(x):
-    id = session.get('user_id')
-    if id:
-        if request.method == 'POST':
-            return redirect(url_for('dashboard'))
-        
-        row = conn.execute('SELECT full_name, email, state FROM users WHERE id = ?', (id,)).fetchone()
-        if x == 'n':
-            return render_template('chat.html', name=row[0], email=row[1], state=row[2])
-        elif x == 'p':
-            cht_rr_tk = request.args.get('chpaV1')
-            db.execute('SELECT * FROM history WHERE cht_rr_tk = ?', (cht_rr_tk,))
-            data = db.fetchone()
-            if data and id == data['user_id']:
-                return render_template('chat.html', name=row[0], email=row[1], state=row[2], data=data)
-            else:
-                return render_template('chat.html', name=row[0], email=row[1], state=row[2], error=f"Unable to load conversation {cht_rr_tk}")
-    else:
-        return guest_workspace('reader' if x=='p' else 'write')
-
-@app.route('/dashboard')
-@app.route('/settings')
-def settings():
-    id = session.get('user_id')
-    if id:
-        db.execute('SELECT full_name, email, state FROM users WHERE id = ?', (id,))
-        row = db.fetchone()
-        return render_template('sittings.html', name=row[0], email=row[1], state=row[2])
-    else:
-        return guest_workspace()
-
-@app.route('/edit', methods=['GET', 'POST'])
-def edit():
-    id = session.get('user_id')
-    if id:
-        if request.method == 'POST':
-            name = request.form.get('name').strip('''
-            "<>!'
-            ''')
-            email = request.form.get('email').strip('''
-            "<>!'
-            ''')
-            if not name or len(name) < 3:
-                flash('Name must be at least 3 characters', 'danger')
-                return redirect(url_for('settings'))
-            if not re.match(r'^[A-Za-z\s]+$', name):
-                flash('Name must contain letters only', 'danger')
-                return redirect(url_for('settings'))
-            email_regex = r'^[\w\.-]+@[\w\.-]+\.\w+$'
-            if not re.match(email_regex, email):
-                flash('Invalid email format', 'danger')
-                return redirect(url_for('settings'))
-            db.execute('UPDATE users SET full_name = ? , email = ? WHERE id = ?', (name, email, id))
-            conn.commit()
-            flash('Profile updated successfully', 'success')
-            return redirect(url_for('settings'))
-    else:
-        return redirect('/login')
-
-@app.route('/history')
-def history():
-    id = session.get('user_id')
-    if id:
-        name = db.execute('SELECT full_name,email FROM users WHERE id = ?', (id,)).fetchone()
-        sessions = db.execute('SELECT * FROM history WHERE user_id = ? ORDER BY id DESC', (id,)).fetchall()
-        return render_template('history.html', name=name[0],email=name[1], sessions=sessions)
-    else:
-        return guest_workspace('archive')
-
-@app.get('/setup-api-key')
-def setup_api_key():
-    return (
-        render_template("api_setup.html")
-        if session.get("user_id")
-        else redirect("/settings?section=ai")
-    )
+ACCOUNT = "/settings?section=account"
 
 
+def account_db():
+    if "account_db" not in g:
+        g.account_db = sqlite3.connect("iv_moha_2FK.db")
+        g.account_db.row_factory = sqlite3.Row
+        g.account_db.execute("PRAGMA foreign_keys=ON")
+    return g.account_db
+
+
+@app.teardown_appcontext
+def close_account_db(error):
+    connection = g.pop("account_db", None)
+    if connection is not None:
+        connection.close()
+
+
+@app.before_request
+def current_account():
+    g.user = None
+    if request.endpoint == "static" or request.blueprint == service.name:
+        return
+    if session.get("user_id"):
+        g.user = account_db().execute(
+            """SELECT users.*, workspace, revision, legacy_owner FROM users
+               JOIN account_sessions ON users.id=account_sessions.user_id
+               WHERE users.id=? AND revision=?""",
+            (session["user_id"], session.get("revision")),
+        ).fetchone()
+        if not g.user:
+            session.clear()
+
+
+@app.after_request
+def private_account(response):
+    if request.endpoint != "static" and request.blueprint != service.name:
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "same-origin"
+        if "user_id" in request.cookies:
+            response.delete_cookie("user_id")
+    return response
+
+
+def sign_in(user_id, remember=False):
+    connection = account_db()
+    with connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO account_sessions(user_id,workspace) VALUES(?,?)",
+            (user_id, uuid.uuid4().hex),
+        )
+        revision = connection.execute(
+            "SELECT revision FROM account_sessions WHERE user_id=?", (user_id,)
+        ).fetchone()[0]
+    session.clear()
+    session.update(user_id=user_id, revision=revision)
+    session.permanent = remember
+    app.session_interface.regenerate(session)
+
+
+@app.get("/dashboard")
+@app.get("/settings")
 @app.get("/guest")
 @app.get("/write")
 @app.get("/new-entry")
@@ -159,212 +163,360 @@ def setup_api_key():
 @app.get("/templates")
 @app.get("/reports")
 @app.get("/memories")
+@app.get("/history")
 def guest_workspace(view=None):
-    view = view or request.path[1:]
-    if view == "guest":
-        view = "dashboard"
+    user = g.user
+    path = request.path[1:]
+    if user and path == "guest":
+        return redirect("/dashboard")
+    view = view or {"guest": "dashboard", "history": "archive"}.get(path, path)
+    props = dict(staticPreview=True, liveAI=True)
+    if user:
+        props.update(account=True, passwordLogin=bool(user["password"]))
     return render_template(
-        "shell.html",
-        view=view,
-        name="Guest",
-        props=dict(staticPreview=True, liveAI=True),
+        "shell.html", view=view, props=props,
+        name=user["full_name"] if user else "Guest",
+        email=user["email"] if user else "",
     )
 
 
-@app.route('/register', methods=['POST', 'GET'])
-def register():
-    if request.method == 'GET':
-        return render_template('register.html',cli_id=GOOGLE_CLIENT_ID)
-
-    try:
-        name = request.form.get('name').strip()
-        email = request.form.get('email').strip()
-        password = request.form.get('password')
-
-        if not name or len(name) < 3:
-            flash('Name must be at least 3 characters', 'error')
-            return render_template('register.html')
-        if not re.match(r'^[A-Za-z\s]+$', name):
-            flash('Name must contain letters only', 'error')
-            return render_template('register.html')
-
-        email_regex = r'^[\w\.-]+@[\w\.-]+\.\w+$'
-        if not re.match(email_regex, email):
-            flash('Invalid email format', 'error')
-            return render_template('register.html')
-
-        if len(password) < 8:
-            flash('Password must be at least 8 characters', 'error')
-            return render_template('register.html')
-        if not re.search(r'[A-Z]', password):
-            flash('Password must contain at least one uppercase letter', 'error')
-            return render_template('register.html')
-        if not re.search(r'[0-9]', password):
-            flash('Password must contain at least one number', 'error')
-            return render_template('register.html')
-        if not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
-            flash('Password must contain at least one symbol', 'error')
-            return render_template('register.html')
-
-        db.execute('SELECT email FROM users WHERE email = ?', (email,))
-        if db.fetchone():
-            flash('This email already exists', 'error')
-            return render_template('register.html')
-
-        db.execute('SELECT full_name FROM users WHERE full_name = ?', (name,))
-        if db.fetchone():
-            flash('This name already exists', 'error')
-            return render_template('register.html')
-    
-        hashed = generate_password_hash(password)
-        db.execute(
-            'INSERT INTO users (full_name, email, password) VALUES (?, ?, ?)',
-            (name, email, hashed)
-        )
-        conn.commit()
-
-        flash('Account Created Successfully', 'success')
-        return redirect('/login')
-
-    except Exception as e:
-        conn.rollback()
-        return f"Database Error: {e}"
-
-@app.route('/login', methods=['POST', 'GET'])
-def login():
-    if request.method == 'GET':
-        user_id = request.cookies.get("user_id")
-        if user_id:
-            session["user_id"] = user_id
-            return redirect('/dashboard')
-        return render_template('login.html', cli_id=GOOGLE_CLIENT_ID)
-    else:
-        email = request.form.get('email')
-        password = request.form.get('password')
-        remember = request.form.get('remember')
-        db.execute('SELECT id, password FROM users WHERE email = ?', (email,))
-        user = db.fetchone()
-        if user:
-            if user[1] and check_password_hash(user[1], password):
-                resp = make_response(redirect("/dashboard"))
-                if remember == "on":
-                    expire_date = datetime.now() + timedelta(days=30)
-                    resp.set_cookie("user_id", str(user[0]), expires=expire_date)
-                    session["user_id"] = user[0]
-                else:
-                    session["user_id"] = user[0]
-                return resp
-            elif user[0] and not user[1]:
-                flash('Please Log-in With Google Instead', 'warning')
-                return redirect('/login')
-            else:
-                flash('Passwodrd or Email is incorrect', 'warning')
-                return redirect('/login') 
-        else:
-            flash('Can\'t Find This Email', 'warning')
-            return redirect('/login') 
-
-@app.route('/test')
+@app.get("/test")
 def test():
-    return render_template('test.html',client_id=GOOGLE_CLIENT_ID)
-        
-@app.route('/logout')
+    return render_template("test.html", client_id=GOOGLE_CLIENT_ID)
+
+
+@app.get("/help")
+@app.get("/privacy")
+def information():
+    return render_template("shell.html", view=request.path[1:])
+
+
+@app.get("/setup-api-key")
+def setup_api_key():
+    return redirect("/settings?section=ai&key=1")
+
+
+@app.get("/account/history")
+def account_history():
+    if not g.user:
+        return redirect("/login")
+    rows = account_db().execute(
+        "SELECT * FROM history WHERE user_id=? ORDER BY id DESC", (g.user["id"],)
+    ).fetchall()
+    return render_template("history.html", name=g.user["full_name"], email=g.user["email"], sessions=rows)
+
+
+@app.route("/<x>/chat", methods=["GET", "POST"])
+def chat(x):
+    if x == "n":
+        if g.user:
+            return render_template("chat.html", name=g.user["full_name"], email=g.user["email"])
+        return redirect("/write?new=1")
+    if x != "p":
+        return abort(404)
+    if g.user:
+        row = account_db().execute(
+            "SELECT * FROM history WHERE user_id=? AND cht_rr_tk=?",
+            (g.user["id"], request.args.get("chpaV1")),
+        ).fetchone()
+        if row:
+            return render_template("chat.html", name=g.user["full_name"], email=g.user["email"], data=row)
+    return guest_workspace("reader")
+
+
+def validate_profile(name, email):
+    if len(name) < 3:
+        return "Name must be at least 3 characters"
+    if len(name) > 60 or not all(c.isalpha() or c in " -'’" for c in name) or not any(c.isalpha() for c in name):
+        return "Name must contain letters only"
+    if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return "Invalid email format"
+
+
+def password_matches(user):
+    value = request.form.get("current_password", "")
+    return bool(user["password"] and len(value) <= 512 and check_password_hash(user["password"], value))
+
+
+def valid_password(value):
+    return (8 <= len(value) <= 512 and re.search("[A-Z]", value)
+            and re.search("[0-9]", value) and re.search(r"[^\w\s]|_", value))
+
+
+@app.errorhandler(CSRFError)
+def expired_form(error):
+    if request.endpoint in ("edit", "change_password", "logout", "login", "register", "forgot_password", "reset_password"):
+        flash("Expired form", "error")
+        if session.get("user_id"):
+            # Reload the current identity and issue a fresh form token.
+            return redirect(ACCOUNT)
+        return render_template("login.html", cli_id=GOOGLE_CLIENT_ID, recovery=recovery_enabled()), 400
+    return jsonify(success=False, error="expired_form"), 400
+
+
+def problem(message, path=ACCOUNT):
+    flash(message, "error")
+    return redirect(path)
+
+
+@app.route("/register", methods=["POST", "GET"])
+def register():
+    if g.user:
+        return redirect("/dashboard")
+    if request.method == "GET":
+        return render_template("register.html", cli_id=GOOGLE_CLIENT_ID)
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+    error = validate_profile(name, email)
+    if error:
+        return problem(error, "/register")
+    if not valid_password(password):
+        return problem("Password must meet requirements", "/register")
+    if not request.form.get("terms"):
+        return problem("Accept terms", "/register")
+    connection = account_db()
+    hashed = generate_password_hash(password)
+    try:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute("SELECT 1 FROM users WHERE email=? COLLATE NOCASE", (email,)).fetchone():
+                return problem("This email already exists", "/register")
+            if connection.execute("SELECT 1 FROM users WHERE full_name=?", (name,)).fetchone():
+                return problem("This name already exists", "/register")
+            uid = connection.execute("INSERT INTO users(full_name,email,password) VALUES(?,?,?)", (name, email, hashed)).lastrowid
+            connection.execute("INSERT INTO account_sessions(user_id,workspace) VALUES(?,?)", (uid,uuid.uuid4().hex))
+    except sqlite3.IntegrityError:
+        return problem("This email already exists", "/register")
+    flash("Account Created Successfully", "success")
+    return redirect("/login")
+
+
+@app.route("/login", methods=["POST", "GET"])
+def login():
+    if g.user:
+        return redirect("/dashboard")
+    if request.method == "GET":
+        return render_template("login.html", cli_id=GOOGLE_CLIENT_ID, recovery=recovery_enabled())
+    email = request.form.get("email", "").strip()
+    user = account_db().execute(
+        "SELECT id,password FROM users WHERE email=? COLLATE NOCASE ORDER BY email=? DESC", (email,email)
+    ).fetchone()
+    password = request.form.get("password", "")
+    if user and user["password"] and len(password) <= 512 and check_password_hash(user["password"], password):
+        sign_in(user["id"], request.form.get("remember") == "on")
+        return redirect("/dashboard")
+    return problem("Invalid credentials", "/login")
+
+
+@app.post("/edit")
+def edit():
+    user = g.user
+    if not user:
+        return redirect("/login")
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", user["email"]).strip()
+    error = validate_profile(name, email)
+    if error:
+        return problem(error)
+    if email != user["email"]:
+        if not password_matches(user):
+            return problem("Incorrect password")
+        email = email.lower()
+    connection = account_db()
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if connection.execute("SELECT 1 FROM users WHERE email=? COLLATE NOCASE AND id<>?", (email,user["id"])).fetchone():
+            return problem("This email already exists")
+        if name != user["full_name"] and connection.execute("SELECT 1 FROM users WHERE full_name=? AND id<>?", (name,user["id"])).fetchone():
+            return problem("This name already exists")
+        connection.execute("UPDATE users SET full_name=?, email=? WHERE id=?", (name,email,user["id"]))
+        if email != user["email"]:
+            connection.execute("UPDATE account_sessions SET revision=revision+1 WHERE user_id=?", (user["id"],))
+    if email != user["email"]:
+        sign_in(user["id"], session.permanent)
+    flash("Profile updated successfully", "success")
+    return redirect(ACCOUNT)
+
+
+def recovery_enabled():
+    return bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM")
+                and os.getenv("PUBLIC_URL", "").startswith("https://"))
+
+
+def reset_serializer():
+    return URLSafeTimedSerializer(app.secret_key, salt="account-reset-v1")
+
+
+def send_reset(email, token):
+    message = EmailMessage()
+    message["From"] = os.environ["SMTP_FROM"]
+    message["To"] = email
+    message["Subject"] = "PsychoAI · Reset password / إعادة تعيين كلمة المرور"
+    link = os.environ["PUBLIC_URL"].rstrip("/") + "/reset-password#" + token
+    message.set_content("Reset your password within 15 minutes. Ignore this if you did not request it.\n"
+                        "لتغيير كلمة المرور خلال ١٥ دقيقة، افتح الرابط. تجاهل الرسالة إن لم تطلبها.\n" + link)
+    with smtplib.SMTP_SSL(os.environ["SMTP_HOST"], int(os.getenv("SMTP_PORT", "465")),
+                          timeout=10, context=ssl.create_default_context()) as smtp:
+        if os.getenv("SMTP_USER"):
+            smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+        smtp.send_message(message)
+
+
+@app.post("/forgot-password")
+def forgot_password():
+    if not recovery_enabled() or g.user:
+        return redirect("/login")
+    connection = account_db()
+    user = connection.execute(
+        "SELECT id,email FROM users WHERE email=? COLLATE NOCASE AND password IS NOT NULL",
+        (request.form.get("email", "").strip(),),
+    ).fetchone()
+    if user:
+        with connection:
+            connection.execute("INSERT OR IGNORE INTO account_sessions(user_id,workspace) VALUES(?,?)",
+                               (user["id"], uuid.uuid4().hex))
+            changed = connection.execute(
+                """UPDATE account_sessions SET requested=? WHERE user_id=? AND requested < ?""",
+                (int(time.time()), user["id"], int(time.time()) - 120),
+            )
+            meta = connection.execute("SELECT revision FROM account_sessions WHERE user_id=?", (user["id"],)).fetchone()
+        if changed.rowcount:
+            try:
+                send_reset(user["email"], reset_serializer().dumps([user["id"], meta["revision"]]))
+            except (OSError, smtplib.SMTPException, ValueError, KeyError):
+                app.logger.warning("Password recovery mail unavailable")
+    flash("Recovery requested", "info")
+    return redirect("/login")
+
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    if g.user or not recovery_enabled():
+        return redirect("/login")
+    if request.method == "GET":
+        return render_template("shell.html", view="login", props=dict(reset=True))
+    try:
+        uid, revision = reset_serializer().loads(request.form.get("token", ""), max_age=900)
+    except BadData:
+        return problem("Expired reset", "/login")
+    password = request.form.get("new_password", "")
+    if not valid_password(password) or password != request.form.get("confirmation"):
+        return problem("Password must match and meet requirements", "/login")
+    if not replace_password(uid, password, revision):
+        return problem("Expired reset", "/login")
+    flash("Password changed", "success")
+    return redirect("/login")
+
+
+def replace_password(user_id, password, revision):
+    hashed = generate_password_hash(password)
+    connection = account_db()
+    with connection:
+        changed = connection.execute(
+            "UPDATE account_sessions SET revision=revision+1 WHERE user_id=? AND revision=?",
+            (user_id, revision),
+        )
+        if not changed.rowcount:
+            return False
+        connection.execute("UPDATE users SET password=? WHERE id=?", (hashed,user_id))
+    return True
+
+
+@app.post("/change-password")
+def change_password():
+    user = g.user
+    if not user:
+        return redirect("/login")
+    if not password_matches(user):
+        return problem("Incorrect password")
+    password = request.form.get("new_password", "")
+    if not valid_password(password) or password != request.form.get("confirmation"):
+        return problem("Password must match and meet requirements")
+    if not replace_password(user["id"], password, user["revision"]):
+        return redirect("/login")
+    sign_in(user["id"], session.permanent)
+    flash("Password changed", "success")
+    return redirect(ACCOUNT)
+
+
+@app.get("/account/session")
+def account_session():
+    return jsonify(workspace=g.user["workspace"] if g.user else None)
+
+
+@app.post("/logout")
 def logout():
     session.clear()
-    resp = make_response(redirect('/'))
-    resp.delete_cookie("user_id")
-    return resp
+    return redirect("/")
 
-@app.route('/delete-ac', methods=['POST'])
+
+@app.post("/delete-ac")
 def delete_account():
-    id = session.get('user_id')
-    if id:
-        try:
-
-            db.execute('DELETE FROM history WHERE user_id = ?', (id,))
-
-            db.execute('DELETE FROM users WHERE id = ?', (id,))
-            conn.commit()
-            
-
-            session.clear()
-            resp = make_response(redirect('/'))
-            resp.delete_cookie("user_id")
-            flash('Account deleted', 'info')
-            return resp
-        except Exception as e:
-            conn.rollback()
-            flash(f'Error deleting account: {str(e)}', 'danger')
-            return redirect('/settings')
-    else:
-        return redirect('/login')
+    user = g.user
+    if not user:
+        return redirect("/login")
+    if request.form.get("confirm") not in ("DELETE", "حذف"):
+        return problem("Confirm deletion")
+    if user["password"] and not password_matches(user):
+        return problem("Incorrect password")
+    connection = account_db()
+    with connection:
+        connection.execute("DELETE FROM history WHERE user_id=?", (user["id"],))
+        connection.execute("DELETE FROM users WHERE id=?", (user["id"],))
+    session.clear()
+    return jsonify(success=True)
 
 
-
-@app.route('/google-register', methods=['POST'])
-@app.route('/google-login', methods=['POST'])
-@csrf.exempt
+@app.post("/google-register")
+@app.post("/google-login")
 def google_register_login():
-    token = request.json.get('credential')
-    
+    if not GOOGLE_CLIENT_ID or g.user:
+        return jsonify(success=False), 400
     try:
-        idinfo = id_token.verify_oauth2_token(
-                token,
-                requests.Request(), 
-                GOOGLE_CLIENT_ID,
-                clock_skew_in_seconds=10 
-            )
-        user_email = idinfo['email']
-        user_name = idinfo['name']
+        claims = id_token.verify_oauth2_token(
+            (request.get_json(silent=True) or {}).get("credential", ""),
+            requests.Request(), GOOGLE_CLIENT_ID, clock_skew_in_seconds=10,
+        )
+        if claims.get("email_verified") is not True or not claims.get("sub"):
+            raise ValueError()
+        email = claims["email"].strip().lower()
+        name = "".join(c for c in claims.get("name", "") if c.isalpha() or c == " ").strip()[:60]
+        if len(name) < 3:
+            name = "PsychoAI"
+        connection = account_db()
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            linked = connection.execute("SELECT user_id FROM account_sessions WHERE google_sub=?", (claims["sub"],)).fetchone()
+            if linked:
+                user_id = linked["user_id"]
+            else:
+                user = connection.execute("SELECT id,password FROM users WHERE email=? COLLATE NOCASE", (email,)).fetchone()
+                if user:
+                    if user["password"] or connection.execute(
+                        "SELECT 1 FROM account_sessions WHERE user_id=? AND google_sub IS NOT NULL",
+                        (user["id"],),
+                    ).fetchone():
+                        return jsonify(success=False), 409
+                    user_id = user["id"]
+                else:
+                    user_id = connection.execute("INSERT INTO users(full_name,email) VALUES(?,?)", (name,email)).lastrowid
+                connection.execute(
+                    """INSERT INTO account_sessions(user_id,workspace,google_sub) VALUES(?,?,?)
+                       ON CONFLICT(user_id) DO UPDATE SET google_sub=excluded.google_sub""",
+                    (user_id,uuid.uuid4().hex,claims["sub"]),
+                )
+        sign_in(user_id)
+        return jsonify(success=True, redirect_url="/dashboard")
+    except (OSError, GoogleAuthError):
+        return jsonify(success=False), 503
+    except (ValueError, KeyError, TypeError, AttributeError, sqlite3.IntegrityError):
+        return jsonify(success=False), 400
 
-
-        db.execute('SELECT id FROM users WHERE email = ?',(user_email,))
-        res = db.fetchone()
-        resp = make_response(redirect("/dashboard"))
-        if not re.match(r'^[A-Za-z\s]+$', user_name):
-            user_name_n = ''
-            for i in user_name:
-                if i.isalpha() or i == ' ':
-                    user_name_n += i
-            user_name = user_name_n
-
-        if len(user_name) < 3:
-            user_name = user_name + ' PSY'
-
-        if not res:
-
-            db.execute(
-                'INSERT INTO users (full_name, email) VALUES (?, ?)',
-                (user_name, user_email)
-            )
-            conn.commit()
-            new_user_id = db.lastrowid
-            
-            expire_date = datetime.now() + timedelta(days=30)
-            resp.set_cookie("user_id", str(new_user_id), expires=expire_date)
-            session["user_id"] = new_user_id
-            
-            flash('Account Created Successfully', 'success')
-            return jsonify({
-                'success': True, 
-                'redirect_url': url_for('login'),
-                'message': 'Account Created Successfully'
-            })
-        else:
-            expire_date = datetime.now() + timedelta(days=30)
-            resp.set_cookie("user_id", str(res['id']), expires=expire_date)
-            session["user_id"] = res['id']
-            flash('Account Log-in Successfully', 'success')
-            return jsonify({
-                'success': True, 
-                'redirect_url': '/dashboard',
-                'message': 'Logged in successfully'
-            })
-
-    except ValueError as e:
-        return jsonify({'success': False, 'error': f'Invalid token: {str(e)}'}), 400
-
-
+def csv_text(value):
+    if value and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
 
 
 @app.route('/download_history')
@@ -374,7 +526,7 @@ def download_history():
         return redirect('/login')
     
 
-    sessions = db.execute('SELECT * FROM history WHERE user_id = ? ORDER BY id DESC', (id,)).fetchall()
+    sessions = account_db().execute('SELECT * FROM history WHERE user_id = ? ORDER BY id DESC', (id,)).fetchall()
     
 
     output = io.StringIO()
@@ -392,8 +544,8 @@ def download_history():
             s['stress'], 
             s['depression'], 
             s['danger'], 
-            s['usr_req'], 
-            s['advice']
+            csv_text(s['usr_req']),
+            csv_text(s['advice'])
         ])
         
     output.seek(0)

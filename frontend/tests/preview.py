@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     service.PsychoAnalyzer = analyzer
     main.id_token.verify_oauth2_token = lambda *args, **kwargs: dict(
-        name="Demo Google", email="demo-google@example.org"
+        name="Demo Google", email="demo-google@example.org", email_verified=True, sub="fixture-google"
     )
     main.app.config.update(TESTING=True)
     with main.app.test_client() as client:

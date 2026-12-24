@@ -1,3 +1,4 @@
+import { workspace } from "./accountScope";
 import { Onboarding } from "./Onboarding";
 import { GuestAccess } from "./GuestAccess";
 import { localEntries, entryLink } from "./localHistory";
@@ -93,7 +94,7 @@ const moodOrder = [4, 3, 2, 1, 0];
 
 function useMarks() {
   const { data } = usePage();
-  const storageKey = "psychoai.moods." + data.email;
+  const storageKey = "psychoai.moods." + (workspace ?? data.email);
   const [marks, setMarks] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(sessionStorage.getItem(storageKey) || "[]"));
@@ -291,7 +292,7 @@ function CheckIn({ period }: { period: DayPeriod }) {
         <h1>
           {greeting}
           <bdi>
-            {data.props.staticPreview && data.name === "Guest"
+            {data.props.staticPreview && !data.props.account && data.name === "Guest"
               ? t("ضيف", "Guest")
               : data.name.trim().split(/\s+/)[0]}
 

@@ -1,8 +1,9 @@
+import { scoped } from "./accountScope";
 import { readReflection, type Preview } from "./reflectStream";
 import type { Options, Exchange } from "./preferences";
 
 export const connected = document.documentElement.dataset.service === "flask";
-const keySlot = "psychoai.personal.gemini";
+const keySlot = scoped("psychoai.personal.gemini");
 export function personalKey() {
   try {
     return sessionStorage.getItem(keySlot) || "";
@@ -80,10 +81,10 @@ export async function reflect(
     ? "استخدم نصوصًا تجريبية غير حسّاسة فقط مع الخدمات المجانية. هل تود المتابعة؟"
     : "Use only non-sensitive sample text on free services. Continue?";
   const consent = input.provider + ":" + list;
-  if (sessionStorage.getItem("psychoai.consent") !== consent) {
+  if (sessionStorage.getItem(scoped("psychoai.consent")) !== consent) {
     if (!window.confirm([list, notice, warning].join("\n\n")))
       throw Error("declined");
-    sessionStorage.setItem("psychoai.consent", consent);
+    sessionStorage.setItem(scoped("psychoai.consent"), consent);
   }
   const { history, ...fields } = input;
   const response = await fetch("/analyze", {

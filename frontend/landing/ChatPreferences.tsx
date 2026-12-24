@@ -16,13 +16,13 @@ import "./preferences.css";
 type Common = { prefs: Options; change: Change };
 
 export function Providers({ prefs, change }: Common) {
-  const { t } = usePage();
+  const { t, data } = usePage();
   const providers = [
     [
       "shared",
       Gemini,
       connected
-        ? t("رصيد الضيف", "Guest access")
+        ? data.props.account ? t("الرصيد المشترك","Shared access") : t("رصيد الضيف", "Guest access")
         : t("سيرفر Gemini العام", "PsychoAI Shared Gemini Pool"),
       t(
         "حتى ١٠ استخدامات يوميًا مشتركة على الشبكة نفسها.",
@@ -46,7 +46,7 @@ export function Providers({ prefs, change }: Common) {
       t("مفتاحك الشخصي", "Personal Gemini API Key"),
       t(
         "يخضع مفتاحك لحدود Gemini فقط.",
-        "Use your own Gemini quota without spending guest uses.",
+        "Use your own Gemini quota without spending shared uses.",
       ),
       t("شخصي", "Personal"),
     ],

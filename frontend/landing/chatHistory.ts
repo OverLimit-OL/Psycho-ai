@@ -1,10 +1,11 @@
+import { scoped } from "./accountScope";
 import { clear, createStore, del, set, values } from "idb-keyval";
 import type { Exchange } from "./preferences";
 import { loadPages } from "./studio/pages";
 
 export type ChatTurn = Exchange & { backup?: boolean };
 export type Thread = { id: string; updated: number; turns: ChatTurn[] };
-const name = "psychoai-chats-v1";
+const name = scoped("psychoai-chats-v1");
 const store = createStore(name, "threads");
 
 async function exists() {

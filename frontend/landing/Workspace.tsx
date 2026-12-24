@@ -1,3 +1,4 @@
+import { forgetTabAccess, workspace } from "./accountScope";
 import { WorkspaceTour } from "./WorkspaceTour";
 import { connected, personalKey, savePersonalKey } from "./localAI";
 import { useDailyWriting } from "./useDailyWriting";
@@ -93,7 +94,9 @@ export function Workspace({ data: initial }: { data: Data }) {
   const data = {
     ...initial,
     view,
-    name: (initial.props.staticPreview && prefs.name) || initial.name,
+    name:
+      (initial.props.staticPreview && !initial.props.account && prefs.name) ||
+      initial.name,
   };
   const chatting = view === "new-entry";
   const overview = [
@@ -139,6 +142,36 @@ export function Workspace({ data: initial }: { data: Data }) {
   const t = (ar: string, english: string) => (en ? english : ar);
   const [open, setOpen] = useState(false);
 
+  const logout = useRef<HTMLFormElement>(null);
+  function signOut(event: React.MouseEvent) {
+    event.preventDefault();
+    if (!connected) {
+      location.assign("/login");
+      return;
+    }
+    forgetTabAccess();
+    logout.current?.submit();
+  }
+  useEffect(() => {
+    if (!connected || !workspace) return;
+    async function check() {
+      try {
+        const res = await fetch("/account/session", { cache: "no-store" });
+        if (res.ok && (await res.json()).workspace !== workspace) {
+          forgetTabAccess();
+          location.replace("/login");
+        }
+      } catch {
+        /* An offline tab can still use its local journal. */
+      }
+    }
+    window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, []);
   const demoDialog = useRef<HTMLDialogElement>(null);
 
   const admin = view.startsWith("admin_");
@@ -283,26 +316,21 @@ export function Workspace({ data: initial }: { data: Data }) {
                   if (view !== target || !overview) window.scrollTo(0, 0);
                   return;
                 }
-                if (link.pathname === "/logout") {
-                  if (connected) {
-                    savePersonalKey("");
-                    sessionStorage.removeItem("psychoai.consent");
-                    location.assign("/");
-                    return;
-                  }
-                  location.assign("/login");
+                if (link.pathname === "/logout") return signOut(event);
+                if (
+                  [
+                    "/login",
+                    "/register",
+                    "/account/history",
+                    "/download_history",
+                  ].includes(link.pathname)
+                )
                   return;
-                }
                 demoDialog.current?.showModal();
               }
             : (event) => {
-                if (
-                  connected &&
-                  (event.target as Element).closest('a[href="/logout"]')
-                ) {
-                  savePersonalKey("");
-                  sessionStorage.removeItem("psychoai.consent");
-                }
+                if ((event.target as Element).closest('a[href="/logout"]'))
+                  signOut(event);
               }
         }
         className={
@@ -320,6 +348,11 @@ export function Workspace({ data: initial }: { data: Data }) {
           if (e.key === "Escape") setOpen(false);
         }}
       >
+        {workspace && (
+          <form hidden ref={logout} action="/logout" method="post">
+            <Token />
+          </form>
+        )}
         <SoundProvider enabled={!!preview}>
           {journal && !settings && <Atmosphere />}
           <header dir={playful ? "ltr" : undefined}>
@@ -475,6 +508,27 @@ export function Workspace({ data: initial }: { data: Data }) {
 function Messages() {
   const { data, t } = usePage();
   const messages: Record<string, [string, string]> = {
+    "Expired form": [
+      "انتهت صلاحية النموذج. راجع الحساب ثم حاول مرة أخرى.",
+      "This form expired. Check the current account and try again.",
+    ],
+    "Incorrect password": [
+      "كلمة المرور الحالية غير صحيحة.",
+      "Check your current password.",
+    ],
+    "Password changed": ["تم تغيير كلمة المرور.", "Password changed."],
+    "Accept terms": [
+      "راجع توضيح استخدام البيانات.",
+      "Please confirm you read the data notice.",
+    ],
+    "Recovery requested": [
+      "إذا كان البريد مرتبطًا بحساب بكلمة مرور، فتحقق من بريدك خلال دقائق.",
+      "If this email has a password account, check your inbox for a reset link.",
+    ],
+    "Expired reset": [
+      "الرابط غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.",
+      "Invalid or expired link. Request a new one.",
+    ],
     "Account Created Successfully": ["تم إنشاء الحساب.", "Account created."],
     "Account Log-in Successfully": ["تم تسجيل الدخول.", "Signed in."],
     "Profile updated successfully": ["حُفظت التغييرات.", "Profile saved."],
@@ -487,8 +541,8 @@ function Messages() {
       "Name already in use.",
     ],
     "Name must contain letters only": [
-      "استخدم الحروف الإنجليزية والمسافات فقط.",
-      "Use English letters and spaces.",
+      "اكتب اسمًا بحروف ومسافات، بحد أقصى ٦٠ حرفًا.",
+      "Use letters and spaces, up to 60 characters.",
     ],
     "Name must be at least 3 characters": [
       "اكتب ثلاثة أحرف على الأقل.",
@@ -502,7 +556,7 @@ function Messages() {
       "تأكّد من البريد وكلمة المرور.",
       "Check your email and password.",
     ],
-    "Passwodrd or Email is incorrect": [
+    "Invalid credentials": [
       "تأكّد من البريد وكلمة المرور.",
       "Check your email and password.",
     ],
@@ -548,9 +602,10 @@ type GoogleID = {
   renderButton: (node: HTMLElement, config: Record<string, string>) => void;
 };
 function Google({ client, register }: { client: string; register: boolean }) {
-  const { t, lang } = usePage();
+  const { t, lang, data } = usePage();
   const host = useRef<HTMLDivElement>(null);
   const [failed, fail] = useState(false);
+  const [conflict, setConflict] = useState(false);
   useEffect(() => {
     const node = host.current!;
     const script = document.createElement("script");
@@ -572,10 +627,14 @@ function Google({ client, register }: { client: string; register: boolean }) {
               register ? "/google-register" : "/google-login",
               {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-CSRFToken": data.csrf,
+                },
                 body: JSON.stringify({ credential }),
               },
             );
+            setConflict(res.status === 409);
             if (!(await res.json()).success) throw Error();
             location.assign("/dashboard");
           } catch {
@@ -603,7 +662,12 @@ function Google({ client, register }: { client: string; register: boolean }) {
       <div className="google" ref={host} />
       {failed && (
         <small role="alert">
-          {t("تعذّر الاتصال بخدمة Google.", "Google sign-in unavailable.")}
+          {conflict
+            ? t(
+                "استخدم طريقة تسجيل الدخول الأصلية لهذا الحساب.",
+                "Use this account’s original sign-in method.",
+              )
+            : t("تعذّر الاتصال بخدمة Google.", "Google sign-in unavailable.")}
         </small>
       )}
     </>
@@ -652,7 +716,7 @@ function Name() {
   const { data, t, lang } = usePage();
   return (
     <label>
-      {t("الاسم بحروف إنجليزية", "Full name in English letters")}
+      {t("الاسم الكامل", "Full name")}
       <input
         name="name"
         required
@@ -663,7 +727,7 @@ function Name() {
         placeholder={data.view === "register" ? "Alex Morgan" : undefined}
         defaultValue={data.name}
         minLength={3}
-        pattern="[a-zA-Z ]+"
+        maxLength={60}
       />
     </label>
   );
@@ -700,11 +764,14 @@ function Auth({ playful }: { playful: boolean }) {
   const register = data.view === "register",
     admin = data.view === "admin_login";
   const [previewSubmitted, setPreviewSubmitted] = useState(false);
-  const title = register
-    ? t("أنشئ حسابك", "Create an account")
-    : admin
-      ? t("دخول الإدارة", "Admin sign in")
-      : t("أهلًا بعودتك", "Welcome back");
+  const reset = data.props.reset;
+  const title = reset
+    ? t("كلمة مرور جديدة", "Reset password")
+    : register
+      ? t("أنشئ حسابك", "Create an account")
+      : admin
+        ? t("دخول الإدارة", "Admin sign in")
+        : t("أهلًا بعودتك", "Welcome back");
   return (
     <main className="auth">
       <div
@@ -731,81 +798,125 @@ function Auth({ playful }: { playful: boolean }) {
             </a>
           </div>
         )}
-        <form
-          onSubmit={
-            data.props.staticPreview
-              ? (event) => {
-                  event.preventDefault();
-                  setPreviewSubmitted(true);
-                }
-              : undefined
-          }
-          className="stack"
-          action={admin ? "/admin-login" : register ? "/register" : "/login"}
-          method="post"
-        >
-          <Token />
-          {register && <Name />}
-          <Email />
-          <Secret register={register} />
-          {register ? (
-            <>
-              <small id="password-guide">
-                {t(
-                  "8 أحرف على الأقل، تشمل حرفًا إنجليزيًا كبيرًا ورقمًا ورمزًا مثل",
-                  "8+ characters with a capital letter, digit and symbol like",
-                )}{" "}
-                <bdi dir="ltr">@ # $ !</bdi>
-              </small>
-              <label className="inline">
-                <input required name="terms" type="checkbox" />
-                <span>
-                  {t("قرأتُ", "I’ve read the")}{" "}
-                  <a
-                    className="under"
-                    target="_blank"
-                    rel="noreferrer"
-                    href={
-                      data.props.staticPreview
-                        ? "/privacy"
-                        : playful
-                          ? "/?concept=play#data"
-                          : "/#data"
-                    }
-                  >
-                    {t(
-                      "توضيح استخدام البيانات وحدود التحليل",
-                      "data use and analysis limitations",
-                    )}
-                  </a>
-                </span>
-              </label>
-            </>
-          ) : playful ? (
-            <PasswordHelp />
-          ) : (
-            !admin && (
-              <label className="inline">
-                <input name="remember" type="checkbox" />
-                {t("تذكّرني على هذا الجهاز", "Remember me on this device")}
-              </label>
-            )
-          )}
-          <button className="start">
-            {register
-              ? t("إنشاء الحساب", "Create account")
-              : t("تسجيل الدخول", "Sign in")}
-          </button>
-        </form>
+        {reset ? (
+          <form className="stack" action="/reset-password" method="post">
+            <Token />
+            <input type="hidden" name="token" value={location.hash.slice(1)} />
+            <small>
+              {t(
+                "٨ أحرف على الأقل، تشمل حرفًا إنجليزيًا كبيرًا ورقمًا ورمزًا.",
+                "Use 8+ characters with a capital letter, digit and symbol.",
+              )}
+            </small>
+            <label>
+              {t("كلمة المرور الجديدة", "New password")}
+              <input
+                required
+                type="password"
+                minLength={8}
+                name="new_password"
+                autoComplete="new-password"
+              />
+            </label>
+            <label>
+              {t("تأكيد كلمة المرور", "Confirm password")}
+              <input
+                required
+                type="password"
+                minLength={8}
+                name="confirmation"
+                autoComplete="new-password"
+              />
+            </label>
+            <button className="start">{title}</button>
+          </form>
+        ) : (
+          <form
+            onSubmit={
+              data.props.staticPreview
+                ? (event) => {
+                    event.preventDefault();
+                    setPreviewSubmitted(true);
+                  }
+                : undefined
+            }
+            className="stack"
+            action={admin ? "/admin-login" : register ? "/register" : "/login"}
+            method="post"
+          >
+            <Token />
+            {register && <Name />}
+            <Email />
+            <Secret register={register} />
+            {register ? (
+              <>
+                <small id="password-guide">
+                  {t(
+                    "8 أحرف على الأقل، تشمل حرفًا إنجليزيًا كبيرًا ورقمًا ورمزًا مثل",
+                    "8+ characters with a capital letter, digit and symbol like",
+                  )}{" "}
+                  <bdi dir="ltr">@ # $ !</bdi>
+                </small>
+                <label className="inline">
+                  <input required name="terms" type="checkbox" />
+                  <span>
+                    {t("قرأتُ", "I’ve read the")}{" "}
+                    <a
+                      className="under"
+                      target="_blank"
+                      rel="noreferrer"
+                      href={
+                        data.props.staticPreview
+                          ? "/privacy"
+                          : playful
+                            ? "/?concept=play#data"
+                            : "/#data"
+                      }
+                    >
+                      {t(
+                        "توضيح استخدام البيانات وحدود التحليل",
+                        "data use and analysis limitations",
+                      )}
+                    </a>
+                  </span>
+                </label>
+              </>
+            ) : playful ? (
+              <PasswordHelp />
+            ) : (
+              !admin && (
+                <label className="inline">
+                  <input name="remember" type="checkbox" />
+                  {t("تذكّرني على هذا الجهاز", "Remember me on this device")}
+                </label>
+              )
+            )}
+            <button className="start">
+              {register
+                ? t("إنشاء الحساب", "Create account")
+                : t("تسجيل الدخول", "Sign in")}
+            </button>
+          </form>
+        )}
         {!admin && data.props.client && (
           <Google client={data.props.client} register={register} />
         )}
         {!admin && (
-          <a className="under" href={register ? "/login" : "/register"}>
-            {register
+          <a
+            className="under"
+            href={register || reset ? "/login" : "/register"}
+          >
+            {register || reset
               ? t("لديك حساب؟ سجّل الدخول", "Already registered? Sign in")
               : t("جديد هنا؟ أنشئ حسابًا", "New here? Create an account")}
           </a>
+        )}
+        {connected && !admin && (
+          <div className="auth-guest">
+            <a className="under" href="/guest">
+              {t("الدخول كضيف", "Continue as guest")}
+            </a>
+          </div>
         )}
       </div>
       {!playful && (

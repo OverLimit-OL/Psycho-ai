@@ -21,6 +21,11 @@ export type Data = {
   csrf: string;
   messages: [string, string][];
   props: {
+    liveAI?: boolean;
+    account?: boolean;
+    passwordLogin?: boolean;
+    recovery?: boolean;
+    reset?: boolean;
     client?: string;
     staticPreview?: boolean;
     fallbacks?: string[];

@@ -79,7 +79,7 @@ function Result({
     <div className="reading" tabIndex={-1}>
       <div className="line">
         <time>{dateLabel(lang, date)}</time>
-        <a className="under" href="/history">
+        <a className="under" href="/account/history">
           {t("السجل", "History")}
         </a>
       </div>
@@ -232,7 +232,7 @@ export function Diary() {
     return (
       <div className="quiet">
         <h1>{t("تعذّر فتح التدوينة", "Entry unavailable")}</h1>
-        <a href="/history">{t("العودة إلى السجل", "Back to history")}</a>
+        <a href="/account/history">{t("العودة إلى السجل", "Back to history")}</a>
       </div>
     );
   const saved = data.props.saved;

@@ -91,8 +91,8 @@ function stops(t: Translator) {
       friend: 3,
       title: t("رصيدك", "AI access"),
       hint: t(
-        "هنا ترى ما تبقّى من رصيد الضيف اليومي. يمكنك استخدام مفتاحك الشخصي للردود. الكتابة في يومياتك لا تستهلك الرصيد.",
-        "Check your daily guest balance here or add your own key for AI replies. Writing in your journal uses no credits.",
+        "هنا ترى ما تبقّى من رصيدك اليومي. يمكنك استخدام مفتاحك الشخصي للردود. الكتابة في يومياتك لا تستهلك الرصيد.",
+        "Check your daily balance here or add your own key for AI replies. Writing in your journal uses no credits.",
       ),
     },
     {

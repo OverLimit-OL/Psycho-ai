@@ -5,7 +5,7 @@ import { useAvailability, usePreferences } from "./preferences";
 import "./guest-access.css";
 
 export function GuestAccess() {
-  const { lang, t } = usePage();
+  const { lang, t, data } = usePage();
   const [prefs] = usePreferences();
   const personal = prefs.provider === "personal" && prefs.keySaved;
   const available = useAvailability(
@@ -21,7 +21,9 @@ export function GuestAccess() {
           <strong>
             {personal
               ? t("مفتاح شخصي", "Personal key")
-              : t("رصيد الضيف", "Guest allowance")}
+              : data.props.account
+                ? t("الرصيد المشترك", "Shared allowance")
+                : t("رصيد الضيف", "Guest allowance")}
             {!connected && t(" · معاينة", " · Preview")}
           </strong>
           <small>
@@ -46,7 +48,7 @@ export function GuestAccess() {
         <div className="access-count">
           <span>
             <bdi dir="ltr">{prefs.left} / 10</bdi>{" "}
-            {t("متبقية اليوم", "guest uses left")}
+            {t("متبقية اليوم", "uses left today")}
           </span>
           <div aria-hidden="true">
             {Array.from({ length: 10 }, (_, i) => (

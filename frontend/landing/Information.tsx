@@ -1,3 +1,4 @@
+import { connected } from "./localAI";
 import {
   BookOpen,
   ChevronDown,
@@ -81,10 +82,15 @@ export function Information({
         ],
         [
           t("كيف أغيّر أسلوب الرد؟", "How do I change the replies?"),
-          t(
-            "اضغط اسم المحرك أعلى المحادثة لاختيار أسلوب الرد أو الاكتفاء برد واحد. الردود في هذه النسخة أمثلة محلية، ولا تتصل بخدمة ذكاء اصطناعي مباشرة.",
-            "Select the provider at the top of the chat to choose a response style or a single reply. This preview uses local example replies. It does not contact a live AI service.",
-          ),
+          connected
+            ? t(
+                "اضغط اسم المحرك أعلى المحادثة لاختيار أسلوب الرد أو الاكتفاء برد واحد.",
+                "Select the provider at the top of the chat to choose a response style or a single reply.",
+              )
+            : t(
+                "اضغط اسم المحرك أعلى المحادثة لاختيار أسلوب الرد أو الاكتفاء برد واحد. الردود في هذه النسخة أمثلة محلية، ولا تتصل بخدمة ذكاء اصطناعي مباشرة.",
+                "Select the provider at the top of the chat to choose a response style or a single reply. This preview uses local example replies. It does not contact a live AI service.",
+              ),
           "/settings?section=chat",
           t("إعدادات المحادثة", "Chat settings"),
         ],
@@ -114,10 +120,15 @@ export function Information({
         ],
         [
           t("هل أحتاج إلى مفتاح شخصي؟", "Do I need a personal key?"),
-          t(
-            "يمكنك تجربة المحادثة دون مفتاح. لا تدخل مفتاحًا حقيقيًا هنا. تختبر هذه النسخة صيغة مفتاح وهمي فقط.",
-            "You can try the chat without a key. Only use dummy keys here. This preview checks their format locally.",
-          ),
+          connected
+            ? t(
+                "يمكنك استخدام الرصيد المشترك أو إضافة مفتاح Gemini خاص بك لهذا التبويب.",
+                "Use the shared allowance or add your own Gemini key for this tab.",
+              )
+            : t(
+                "يمكنك تجربة المحادثة دون مفتاح. لا تدخل مفتاحًا حقيقيًا هنا. تختبر هذه النسخة صيغة مفتاح وهمي فقط.",
+                "You can try the chat without a key. Only use dummy keys here. This preview checks their format locally.",
+              ),
           "/settings?section=ai",
           t("خيارات المحرك", "Provider options"),
         ],
@@ -144,10 +155,15 @@ export function Information({
     [
       ShieldCheck,
       t("استخدام جهاز مشترك", "Using a shared device"),
-      t(
-        "الحسابات في هذه النسخة تجريبية. لا توجد مزامنة سحابية أو حماية منفصلة لكل حساب أو تشفير إضافي داخل التطبيق. يمكن لمن يستخدم ملف المتصفح نفسه فتح يومياتك حتى بعد تسجيل الخروج.",
-        "Accounts in this preview are simulated. There is no cloud sync, separate account storage or app-level encryption. Someone using the same browser profile can open your journal even after you sign out.",
-      ),
+      connected
+        ? t(
+            "يحفظ الخادم معلومات الحساب والجلسة. تبقى اليوميات الجديدة في هذا المتصفح منفصلة لكل حساب وللضيف، دون مزامنة أو تشفير إضافي. استخدم ملف متصفح خاصًا على الأجهزة المشتركة.",
+            "The server stores your account and session. New journals stay in this browser, separated by account and guest profile, without cloud sync or additional encryption. Use a separate browser profile on shared devices.",
+          )
+        : t(
+            "الحسابات في هذه النسخة تجريبية. لا توجد مزامنة سحابية أو حماية منفصلة لكل حساب أو تشفير إضافي داخل التطبيق. يمكن لمن يستخدم ملف المتصفح نفسه فتح يومياتك حتى بعد تسجيل الخروج.",
+            "Accounts in this preview are simulated. There is no cloud sync, separate account storage or app-level encryption. Someone using the same browser profile can open your journal even after you sign out.",
+          ),
     ],
     [
       Ghost,
@@ -160,10 +176,15 @@ export function Information({
     [
       Mic,
       t("الميكروفون والذكاء الاصطناعي", "Microphone and AI"),
-      t(
-        "يبدأ التسجيل عند طلبك وبعد إذن المتصفح. يمكنك تشغيل الصوت داخل المحادثة فقط. لا تُرفَع التسجيلات ولا تُضاف إلى يومياتك. الردود محلية وتجريبية. يُحفظ اختيار المفتاح الشخصي دون قيمة المفتاح.",
-        "Recording starts when you request it and grant browser permission. Audio plays within the chat and is neither uploaded nor saved to your journal. Replies are local examples. The app remembers your key preference without storing the key itself.",
-      ),
+      connected
+        ? t(
+            "تبقى التسجيلات في المحادثة. عند طلب ردّ يمر النص والسياق ومفتاحك إن استخدمته عبر الخادم إلى المزوّد المختار. يُحتسب الرصيد المشترك حسب الشبكة.",
+            "Recordings stay in the chat. AI requests send text, context and any personal key through the server to the selected provider. The daily allowance is shared by network.",
+          )
+        : t(
+            "يبدأ التسجيل عند طلبك وبعد إذن المتصفح. يمكنك تشغيل الصوت داخل المحادثة فقط. لا تُرفَع التسجيلات ولا تُضاف إلى يومياتك. الردود محلية وتجريبية. يُحفظ اختيار المفتاح الشخصي دون قيمة المفتاح.",
+            "Recording starts when you request it and grant browser permission. Audio plays within the chat and is neither uploaded nor saved to your journal. Replies are local examples. The app remembers your key preference without storing the key itself.",
+          ),
     ],
     [
       Download,
@@ -181,8 +202,8 @@ export function Information({
       <p>
         {privacy
           ? t(
-              "كيف تتعامل نسخة المعاينة مع ما تكتبه وتسجّله.",
-              "How this preview handles your writing and recordings.",
+              "كيف نتعامل مع ما تكتبه وتسجّله.",
+              "How PsychoAI handles your writing and recordings.",
             )
           : t(
               "دليل سريع للكتابة والفضفضة وحفظ يومياتك.",

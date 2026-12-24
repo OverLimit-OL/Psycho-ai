@@ -13,6 +13,7 @@ import {
   ChevronDown,
   House,
   LogOut,
+  LogIn,
   MessagesSquare,
   Settings2,
 } from "lucide-react";
@@ -122,11 +123,18 @@ export function AccountMenu({ picture }: { picture: Picture }) {
       )}
     </span>
   );
-  const signOut = {
-    href: "/logout",
-    label: t("تسجيل الخروج", "Sign out"),
-    icon: LogOut,
-  };
+  const signOut =
+    data.props.liveAI && !data.props.account
+      ? {
+          href: "/login",
+          label: t("تسجيل الدخول", "Sign in"),
+          icon: LogIn,
+        }
+      : {
+          href: "/logout",
+          label: t("تسجيل الخروج", "Sign out"),
+          icon: LogOut,
+        };
   const settings = {
     href: "/settings",
     label: t("الإعدادات", "Settings"),

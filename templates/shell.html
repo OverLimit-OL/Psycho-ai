@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-service="flask">
+<html lang="ar" dir="rtl" data-service="flask"{% if g.user %} data-workspace="{{ g.user.workspace }}"{% if g.user.legacy_owner %} data-legacy-owner="{{ g.user.legacy_owner }}"{% endif %}{% endif %}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -36,7 +36,7 @@
     <div id="root"></div>
     {% if view != "home" %}
     <script type="application/json" id="view-data" {% if props is defined and props.liveAI %}data-guest{% endif %}>{{ dict(
-      view=view, csrf='' if props is defined and props.liveAI else csrf_token(), messages=get_flashed_messages(with_categories=true),
+      view=view, csrf='' if props is defined and props.liveAI and not g.user else csrf_token(), messages=get_flashed_messages(with_categories=true),
       name=name|default(''), email=email|default(''), props=props|default({})
     )|tojson }}</script>
     {% endif %}

@@ -165,6 +165,16 @@ The app will be available at **http://127.0.0.1:5000**.
 
 ---
 
+## Local account integration
+
+Run Flask for real accounts. The standalone frontend build remains a preview. Flask initializes account metadata beside the existing users table on startup. Back up an existing database before upgrading. Previously issued plain user ID cookies are ignored. Sign in again to start a new session.
+
+- Set a stable random `SECRET_KEY` outside the repository for form and recovery tokens across restarts. Set `SESSION_COOKIE_SECURE=1` on HTTPS. Remember me keeps the server-side session for up to 30 days between visits.
+- Google sign-in requires `GOOGLE_CLIENT_ID` and an authorized browser origin. Password accounts keep their original login method.
+- Password recovery requires an HTTPS `PUBLIC_URL`, `SMTP_HOST` and `SMTP_FROM`. Configure `SMTP_PORT` (implicit TLS, default 465) and `SMTP_USER` with `SMTP_PASSWORD` if needed. Links expire after 15 minutes. Without mail settings the login form offers local password help.
+- Guests and accounts have separate local journals, chat histories and profile preferences. Signing out leaves local writing on the device. Sign in again on the same browser origin to reopen it. Browser storage is not encrypted by the app. Account deletion clears its server records and attempts to clear that account’s local data in the current browser. Other devices retain local copies.
+- Run `venv/bin/python -B -m unittest discover -s tests` from the repository root. In `frontend`, run `npm run build:static`, `node tests/user-accounts.mjs` and `node tests/analysis-stream.mjs`. The tests use temporary databases and simulated providers.
+
 ## 🔗 Main Routes
 
 | Route               | Purpose                                      |
@@ -175,9 +185,12 @@ The app will be available at **http://127.0.0.1:5000**.
 | `/setup-api-key`    | Set a Gemini key for this tab               |
 | `/n/chat`           | Start a new analysis session                 |
 | `/p/chat?chpaV1=...` | Reopen a previous analysis session           |
-| `/history`          | View saved analysis history                  |
+| `/history`          | Browse this profile’s local journal                  |
 | `/download_history` | Export legacy account history as CSV                        |
-| `/dashboard`        | User settings and profile management         |
+| `/dashboard`        | Open the personal workspace         |
+| `/settings?section=account` | Edit profile, security, exports and deletion |
+| `/account/history` | Read earlier account reflections |
+| `/logout` | End the current session with a protected POST |
 | `/admin-login`      | Admin login page                             |
 | `/admin-dashboard`  | Admin metrics overview                       |
 | `/admin-users`      | Admin user search and management             |

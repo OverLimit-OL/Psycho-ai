@@ -1,3 +1,4 @@
+import { scoped } from "../accountScope";
 import { createStore, clear, values, set } from "idb-keyval";
 import type { JSONContent } from "@tiptap/react";
 import type { Translator } from "../model";
@@ -43,7 +44,7 @@ export function hasEntry(p: Page) {
     p.pinned
   );
 }
-const store = createStore("psychoai-studio-v1", "pages");
+const store = createStore(scoped("psychoai-studio-v1"), "pages");
 function writingChanged(time: number) {
   window.dispatchEvent(new CustomEvent("journal-writing", { detail: time }));
 }
@@ -56,7 +57,7 @@ export async function loadPages() {
   if (
     indexedDB.databases &&
     !(await indexedDB.databases()).some(
-      (db) => db.name === "psychoai-studio-v1",
+      (db) => db.name === scoped("psychoai-studio-v1"),
     )
   )
     return [];

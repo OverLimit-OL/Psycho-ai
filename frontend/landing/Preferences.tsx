@@ -1,3 +1,4 @@
+import { clearLocalReflections } from "./localHistory";
 import { clearThreads } from "./chatHistory";
 import { connected } from "./localAI";
 import { Providers, Chat } from "./ChatPreferences";
@@ -20,7 +21,8 @@ import {
   SlidersHorizontal,
   CloudSun,
 } from "lucide-react";
-import { usePage } from "./model";
+import { scoped, forgetTabAccess } from "./accountScope";
+import { Token, usePage } from "./model";
 import { Friend } from "./Play";
 import { choices, type useThemeChoice } from "./ThemePicker";
 import { LanguagePill } from "./LanguagePill";
@@ -364,6 +366,9 @@ function Account({
 }: Props) {
   const { data, t, lang } = usePage();
   const [name, edit] = useState(data.name);
+  const [email, setEmail] = useState(data.email);
+  const member = data.props.account;
+  const passwordLogin = data.props.passwordLogin;
   const [password, toggle] = useState(false);
   const [notice, setNotice] = useState("");
   const [danger, confirm] = useState<"entries" | "account" | null>(null);
@@ -398,51 +403,126 @@ function Account({
           {t("إطار الشعلة", "Streak Flame Frame")}
           <span aria-hidden="true" />
         </button>
-        <div className="pref-row">
-          <label className="pref-copy">
-            {t("اسم العرض", "Display name")}
-            <input
-              maxLength={60}
-              dir="auto"
-              value={name}
-              onChange={(ev) => edit(ev.target.value)}
-            />
-          </label>
-          <button
-            className="primary"
-            disabled={!name.trim() || data.name === name.trim()}
-            onClick={() => {
-              change({ name: name.trim() });
-              edit(name.trim());
-            }}
-          >
-            {data.name === name.trim() ? <Check size={16} /> : null}
-            {data.name === name.trim() ? t("محفوظ", "Saved") : t("حفظ", "Save")}
+        {member ? (
+          <form action="/edit" method="post">
+            <Token />
+            <label>
+              {t("اسم العرض", "Display name")}
+              <input
+                required
+                name="name"
+                dir="auto"
+                autoComplete="name"
+                minLength={3}
+                maxLength={60}
+                value={name}
+                onChange={(e) => edit(e.target.value)}
+              />
+            </label>
+            <label>
+              {t("البريد الإلكتروني", "Email")}
+              <input
+                required
+                type="email"
+                dir="ltr"
+                name="email"
+                autoComplete="email"
+                readOnly={!passwordLogin}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            {!passwordLogin && (
+              <small>
+                {t(
+                  "تدير Google بريدك وكلمة مرورك.",
+                  "Google manages your email and password.",
+                )}
+              </small>
+            )}
+            {passwordLogin && email.trim() !== data.email && (
+              <label>
+                {t("كلمة المرور الحالية", "Current password")}
+                <input
+                  name="current_password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                />
+              </label>
+            )}
+            <button
+              className="primary"
+              disabled={
+                !name.trim() ||
+                (name.trim() === data.name && email.trim() === data.email)
+              }
+            >
+              {t("حفظ", "Save")}
+            </button>
+          </form>
+        ) : (
+          <>
+            <div className="pref-row">
+              <label className="pref-copy">
+                {t("اسم العرض", "Display name")}
+                <input
+                  maxLength={60}
+                  dir="auto"
+                  value={name}
+                  onChange={(ev) => edit(ev.target.value)}
+                />
+              </label>
+              <button
+                className="primary"
+                disabled={!name.trim() || data.name === name.trim()}
+                onClick={() => {
+                  change({ name: name.trim() });
+                  edit(name.trim());
+                }}
+              >
+                {data.name === name.trim() ? <Check size={16} /> : null}
+                {data.name === name.trim()
+                  ? t("محفوظ", "Saved")
+                  : t("حفظ", "Save")}
+              </button>
+            </div>
+            <div className="pref-row">
+              {connected ? (
+                <a href="/login">{t("تسجيل الدخول", "Sign in")}</a>
+              ) : (
+                t("البريد التجريبي", "Demo email")
+              )}
+              <span className="pref-tag" dir="ltr">
+                {data.email || t("ملف محلي", "Local profile")}
+              </span>
+            </div>
+          </>
+        )}
+        {(!connected || passwordLogin) && (
+          <button aria-expanded={password} onClick={() => toggle(!password)}>
+            <LockKeyhole size={16} />
+            {t("تغيير كلمة المرور", "Change Password")}
+            <ChevronDown size={15} />
           </button>
-        </div>
-        <div className="pref-row">
-          {t("البريد التجريبي", "Demo email")}
-          <span className="pref-tag" dir="ltr">
-            {data.email || t("ملف محلي", "Local profile")}
-          </span>
-        </div>
-        <button aria-expanded={password} onClick={() => toggle(!password)}>
-          <LockKeyhole size={16} />
-          {t("تغيير كلمة المرور", "Change Password")}
-          <ChevronDown size={15} />
-        </button>
+        )}
         {password && (
           <form
-            autoComplete="off"
+            action={member ? "/change-password" : undefined}
+            method="post"
             onSubmit={(e) => {
-              e.preventDefault();
-              const fields = e.currentTarget.querySelectorAll("input");
+              if (!member) e.preventDefault();
+              const fields = e.currentTarget.querySelectorAll<HTMLInputElement>(
+                'input[type="password"]',
+              );
               if (fields[1].value !== fields[2].value) {
+                e.preventDefault();
                 setNotice(
                   t("كلمتا المرور غير متطابقتين", "Passwords don’t match"),
                 );
                 return;
               }
+              if (member) return;
               e.currentTarget.reset();
               toggle(false);
               setNotice(
@@ -453,11 +533,17 @@ function Account({
               );
             }}
           >
+            {member && <Token />}
             <p>
-              {t(
-                "معاينة فقط. استخدم بيانات وهمية.",
-                "Preview only. Use dummy passwords.",
-              )}
+              {member
+                ? t(
+                    "٨ أحرف على الأقل، تشمل حرفًا إنجليزيًا كبيرًا ورقمًا ورمزًا.",
+                    "Use 8+ characters with a capital letter, digit and symbol.",
+                  )
+                : t(
+                    "معاينة فقط. استخدم بيانات وهمية.",
+                    "Preview only. Use dummy passwords.",
+                  )}
             </p>
             {[
               t("كلمة المرور الحالية", "Current password"),
@@ -469,13 +555,16 @@ function Account({
                 <input
                   type="password"
                   required
-                  autoComplete="off"
+                  name={["current_password", "new_password", "confirmation"][i]}
+                  autoComplete={i ? "new-password" : "current-password"}
                   minLength={i ? 8 : 1}
                 />
               </label>
             ))}
             <button className="primary">
-              {t("تحقق من النموذج", "Validate preview")}
+              {member
+                ? t("تغيير كلمة المرور", "Change password")
+                : t("تحقق من النموذج", "Validate preview")}
             </button>
           </form>
         )}
@@ -563,6 +652,14 @@ function Account({
             </button>
           ))}
         </div>
+        {member && (
+          <a href="/account/history">
+            {t(
+              "عرض وتصدير السجل السابق للحساب",
+              "View and export earlier account history",
+            )}
+          </a>
+        )}
         {error && <div role="alert">{t("تعذّر التصدير", "Export failed")}</div>}
       </section>
       <section className="pref-card danger">
@@ -571,18 +668,25 @@ function Account({
           {t("منطقة الخطر", "Danger zone")}
         </h2>
         <p>
-          {t(
-            "مسح التدوينات دائم في هذا المتصفح. حذف الحساب تجريبي فقط.",
-            "Deleting entries permanently clears this browser’s journal. Account deletion is a preview only.",
-          )}
+          {connected
+            ? t(
+                "مسح التدوينات يحذف يوميات هذا الملف في هذا المتصفح فقط.",
+                "Clearing entries removes this profile’s journal in this browser only.",
+              )
+            : t(
+                "مسح التدوينات دائم في هذا المتصفح. حذف الحساب تجريبي فقط.",
+                "Deleting entries permanently clears this browser’s journal. Account deletion is a preview only.",
+              )}
         </p>
         <div className="pref-row">
           <button onClick={() => confirm("entries")}>
             {t("مسح جميع التدوينات", "Delete All Entries")}
           </button>
-          <button onClick={() => confirm("account")}>
-            {t("حذف الحساب نهائيًا", "Delete Account")}
-          </button>
+          {(!connected || member) && (
+            <button onClick={() => confirm("account")}>
+              {t("حذف الحساب نهائيًا", "Delete Account")}
+            </button>
+          )}
         </div>
         {danger && (
           <Confirmation
@@ -618,7 +722,10 @@ function Confirmation({
   close: () => void;
   done: () => void;
 }) {
-  const { t } = usePage();
+  const { t, data } = usePage();
+  const deleting = !entries && data.props.account;
+  const [password, setPassword] = useState("");
+  const [removed, setRemoved] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -647,11 +754,27 @@ function Confirmation({
               "ستفقد كل التدوينات والصور والمحادثات وسلة المحذوفات في هذا المتصفح نهائيًا.",
               "This permanently removes all entries, photos, conversations and trash in this browser. You can’t undo this.",
             )
-          : t(
-              "معاينة فقط. لن يتم حذف الحساب أو البيانات.",
-              "Preview only. Your account and data will stay intact.",
-            )}
+          : deleting
+            ? t(
+                "سيُحذف حسابك وسجله السابق ويوميات هذا الحساب في هذا المتصفح نهائيًا. لن تُمسح النسخ على أجهزة أخرى.",
+                "This permanently deletes your account, earlier account history and this account’s journal in this browser. Copies on other devices remain.",
+              )
+            : t(
+                "معاينة فقط. لن يتم حذف الحساب أو البيانات.",
+                "Preview only. Your account and data will stay intact.",
+              )}
       </p>
+      {deleting && data.props.passwordLogin && (
+        <label>
+          {t("كلمة المرور الحالية", "Current password")}
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+      )}
       <label>
         {t("اكتب حذف للتأكيد", "Type DELETE to confirm")}
         <input
@@ -666,11 +789,50 @@ function Confirmation({
         </button>
         <button
           className="primary"
-          disabled={busy || typed !== word}
+          disabled={
+            busy ||
+            typed !== word ||
+            !!(deleting && data.props.passwordLogin && !password)
+          }
           onClick={async () => {
             wait(true);
             try {
-              if (entries) await Promise.all([clearPages(), clearThreads()]);
+              if (deleting) {
+                const response = await fetch("/delete-ac", {
+                  method: "POST",
+                  headers: { "X-CSRFToken": data.csrf },
+                  body: new URLSearchParams({
+                    confirm: typed,
+                    current_password: password,
+                  }),
+                });
+                if (
+                  !response.ok ||
+                  response.redirected ||
+                  !(await response.json()).success
+                )
+                  throw Error();
+                setRemoved(true);
+                forgetTabAccess();
+                for (const key of [
+                  "psychoai.preview.preferences.v1",
+                  "psychoai.welcome.v1",
+                ])
+                  localStorage.removeItem(scoped(key));
+                await Promise.all([
+                  clearPages(),
+                  clearThreads(),
+                  clearLocalReflections(),
+                ]);
+                location.replace("/login");
+                return;
+              }
+              if (entries)
+                await Promise.all([
+                  clearPages(),
+                  clearThreads(),
+                  clearLocalReflections(),
+                ]);
               done();
             } catch {
               wait(false);
@@ -678,17 +840,27 @@ function Confirmation({
             }
           }}
         >
-          {entries
+          {entries || deleting
             ? t("مسح نهائي", "Delete permanently")
             : t("تأكيد المعاينة", "Confirm preview")}
         </button>
       </div>
       {error && (
         <div role="alert">
-          {t(
-            "تعذر المسح. حاول مجددًا.",
-            "Couldn’t clear the journal. Try again.",
-          )}
+          {removed
+            ? t(
+                "حُذف الحساب. تعذّر مسح بعض البيانات المحلية. امسح بيانات الموقع من المتصفح.",
+                "Account deleted. Some local data could not be cleared. Clear site data in your browser.",
+              )
+            : deleting
+              ? t(
+                  "تعذّر حذف الحساب. تحقق من كلمة المرور وسجّل الدخول مجددًا.",
+                  "Couldn’t delete the account. Check your password and sign in again.",
+                )
+              : t(
+                  "تعذر المسح. حاول مجددًا.",
+                  "Couldn’t clear the journal. Try again.",
+                )}
         </div>
       )}
     </dialog>

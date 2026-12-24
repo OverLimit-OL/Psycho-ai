@@ -1,3 +1,4 @@
+import { scoped } from "./accountScope";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -14,7 +15,7 @@ import { Friend } from "./Play";
 import { moodPrompt, promptCount, type DayPeriod } from "./moodPrompts";
 import "./onboarding.css";
 
-const flag = "psychoai.welcome.v1";
+const flag = scoped("psychoai.welcome.v1");
 function dismissed() {
   try {
     return localStorage.getItem(flag) === "done";
@@ -75,7 +76,7 @@ export function Onboarding({
     heading.current?.focus();
   }, []);
   function start() {
-    change(guest ? { name: name.trim(), color } : { color });
+    change(guest && !data.props.account ? { name: name.trim(), color } : { color });
     finish();
   }
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -205,7 +206,7 @@ export function Onboarding({
                     "Choose a journal color for this browser.",
                   )}
             </p>
-            {guest && (
+            {guest && !data.props.account && (
               <label>
                 {t(
                   "بأي اسم نناديك؟ (اختياري)",

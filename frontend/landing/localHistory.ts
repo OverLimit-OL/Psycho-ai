@@ -1,4 +1,5 @@
-import { createStore, set, values } from "idb-keyval";
+import { workspace } from "./accountScope";
+import { createStore, delMany, set, values } from "idb-keyval";
 import type { Entry, Reflection } from "./model";
 
 type LocalRecord = Entry & Reflection & { owner: string };
@@ -15,7 +16,7 @@ export async function saveLocal(
     .slice(0, 10);
   const record: LocalRecord = {
     ...result,
-    owner,
+    owner: workspace ?? owner,
     date,
     token,
     text: text
@@ -27,11 +28,25 @@ export async function saveLocal(
 }
 export async function localEntries(owner: string) {
   return (await values<LocalRecord>(store))
-    .filter((e) => e.owner === owner)
+    .filter((e) =>
+      workspace
+        ? e.owner === workspace ||
+          (!!document.documentElement.dataset.legacyOwner &&
+            e.owner === document.documentElement.dataset.legacyOwner)
+        : e.owner === owner,
+    )
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+export async function clearLocalReflections() {
+  if (!workspace) return;
+  const entries = await localEntries("");
+  await delMany(
+    entries.map((entry) => entry.token),
+    store,
+  );
 }
 export function entryLink(token: string) {
   return token.startsWith("local-")
-    ? "/history#" + token
+    ? "/account/history#" + token
     : "/p/chat?chpaV1=" + encodeURIComponent(token);
 }

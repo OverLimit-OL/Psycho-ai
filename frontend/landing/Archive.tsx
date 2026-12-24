@@ -62,7 +62,7 @@ export default function Archive({
   reader: boolean;
   search: string;
 }) {
-  const { t, lang } = usePage();
+  const { t, lang, data } = usePage();
   const rtl = lang === "ar";
   const locale = rtl ? "ar-EG" : "en";
   const dir = rtl ? "rtl" : "ltr";
@@ -121,6 +121,14 @@ export default function Archive({
             {t(
               "تدويناتك ومحادثاتك المحفوظة في هذا المتصفح، مرتّبة حسب آخر تعديل.",
               "Entries and chats saved in this browser, most recently edited first.",
+            )}
+            {data.props.account && (
+              <>
+                {" "}
+                <a href="/account/history">
+                  {t("السجل السابق للحساب", "Earlier account history")}
+                </a>
+              </>
             )}
           </p>
           <div className="archive-tools">
