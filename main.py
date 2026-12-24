@@ -11,6 +11,10 @@ from google.oauth2 import id_token
 from google.auth.transport import requests
 from cryptography.fernet import Fernet
 
+import json
+
+from guest_collector import GuestCollector
+
 load_dotenv()
 
 conn = sqlite3.connect('iv_moha_2FK.db', check_same_thread=False)
@@ -526,6 +530,26 @@ def admin_delete_user(user_id):
 def admin_logout():
     session.pop('admin_logged_in', None)
     return redirect('/admin-login')
+
+
+@app.route('/guest_verification', methods=['GET'])
+def guest_verification():
+    data = GuestCollector.collect()
+
+    del data['session']
+
+    token = json.dumps(data)
+
+    hashed_token = generate_password_hash(token)
+
+    session['guest_id'] = uuid.uuid4()
+    session['hashed_token'] = hashed_token
+
+    return jsonify({
+        'success': True,
+        'hashed' : hashed_token
+    })
+
 
 @app.errorhandler(404)
 def page_not_found(e):
