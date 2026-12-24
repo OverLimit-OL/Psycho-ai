@@ -2,10 +2,12 @@
 
 import hmac
 import json
-import os
+import logging
+import sqlite3
+from . import shared
 from flask import Blueprint, Response, jsonify, request
 from guest_collector import DailyAllowance, GuestCollector
-from .psycho import AnalysisUnavailable, PsychoAnalyzer, providers
+from .psycho import AnalysisUnavailable, PsychoAnalyzer
 
 service = Blueprint("reflections", __name__)
 allowance = DailyAllowance()
@@ -18,6 +20,13 @@ def private(response):
     return response
 
 
+def record_usage(provider, outcome):
+    try:
+        shared.record(provider, outcome)
+    except sqlite3.Error:
+        logging.exception("Failed to record anonymous usage")
+
+
 @service.get("/guest_verification")
 def verify():
     guest = GuestCollector.collect()
@@ -28,7 +37,7 @@ def verify():
         hashed=guest[1],
         remaining=allowance.remaining(guest),
         day=guest[0],
-        providers=[p.name for p in providers(os.getenv("GEMINI_API_KEY", ""))],
+        providers=list(shared.resolve()[0]),
     )
 
 
@@ -90,9 +99,12 @@ def analyze():
             or not key.isprintable()
         ):
             return jsonify(error="missing_key"), 400
+        analyzer = PsychoAnalyzer(key, allow_fallback=False)
     else:
-        key = os.getenv("GEMINI_API_KEY", "") if mode == "shared" else ""
-    analyzer = PsychoAnalyzer(key, allow_fallback=not personal)
+        keys, _ = shared.resolve()
+        if mode == "backup":
+            keys.pop("Gemini", None)
+        analyzer = PsychoAnalyzer(keys.get("Gemini", ""), shared_keys=keys, report=record_usage)
     if not analyzer.providers:
         return jsonify(error="unavailable"), 503
     context = {

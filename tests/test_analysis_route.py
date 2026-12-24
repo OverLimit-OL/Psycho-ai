@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from base_ai import service
+from base_ai import service, shared
 from base_ai.psycho import PsychoAnalyzer
 from guest_collector import DailyAllowance
 
@@ -127,8 +127,29 @@ class TestGuestAccess(unittest.TestCase):
         )
         self.assertEqual(len(self.requests), 12)
 
-    def test_failure_refund_and_no_storage(self):
-        before = {p: p.read_bytes() for p in Path(".").rglob("*") if p.is_file()}
+    def test_shared_override_and_aggregate_privacy(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("base_ai.shared.Path", return_value=Path(tmp)):
+            key = "fixture-override-secret"
+            self.assertTrue(shared.configure("Gemini", "save", key))
+            self.assertEqual(self.post().status_code, 200)
+            self.assertEqual(self.requests[-1].headers["authorization"], "Bearer " + key)
+            self.assertTrue(shared.configure("Gemini", "pause", ""))
+            self.assertNotIn("Gemini", self.info()["providers"])
+            self.assertEqual(self.post().status_code, 200)
+            self.assertEqual(self.requests[-1].headers["authorization"], "Bearer shared-backup")
+            self.fail = True
+            self.assertEqual(self.post().status_code, 503)
+            usage = shared.overview()["usage"]
+            self.assertEqual(sum(row["completed"] for row in usage), 2)
+            self.assertEqual(sum(row["failed"] for row in usage), 2)
+            self.post(provider="personal", api_key="personal-secret")
+            self.assertEqual(shared.overview()["usage"], usage)
+            for secret in (key, "personal-secret", "A fictional walk", self.headers["X-Guest-Token"]):
+                self.assertNotIn(secret.encode(), (Path(tmp) / "shared.sqlite3").read_bytes())
+                self.assertNotIn(secret, json.dumps(shared.overview()))
+
+    def test_failure_refund_and_no_journal_storage(self):
+        before = {p: p.read_bytes() for p in Path(".").rglob("*") if p.is_file() and p != Path(".psychoai/shared.sqlite3")}
         self.assertEqual(self.client.get("/guest").status_code, 200)
         self.fail = True
         self.assertEqual(self.post().status_code, 503)
@@ -150,7 +171,7 @@ class TestGuestAccess(unittest.TestCase):
             self.main.conn.execute("SELECT count(*) FROM users").fetchone()[0], 0
         )
         self.assertEqual(
-            before, {p: p.read_bytes() for p in Path(".").rglob("*") if p.is_file()}
+            before, {p: p.read_bytes() for p in Path(".").rglob("*") if p.is_file() and p != Path(".psychoai/shared.sqlite3")}
         )
 
     def test_parallel_and_rollover(self):

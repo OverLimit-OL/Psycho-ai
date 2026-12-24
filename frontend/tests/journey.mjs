@@ -11,7 +11,7 @@ const server = spawn(
   ["-B", "tests/preview.py"],
   { stdio: ["pipe", "pipe", "inherit"] },
 );
-const [port, seed] = (await once(server.stdout, "data"))[0]
+const [port, adminPassword] = (await once(server.stdout, "data"))[0]
   .toString()
   .trim()
   .split(" ");
@@ -129,7 +129,7 @@ try {
   await nav("/?concept=play");
   await checkPlayfulLanguage(p);
   await nav("/");
-  await click('.hero a[href="#practice"]');
+  await click('.play-actions a[href="#practice"]');
   const note = "One line. سطر واحد.";
   await p.fill("#scratchpad", note);
   await checkLanding(p, note);
@@ -315,18 +315,25 @@ try {
   await submit("dialog .danger", "/");
   await nav("/admin-login");
   await check("admin-login");
-  await p.context().addCookies([{ name: "session", value: seed, url: base }]);
+  await fill("email", "admin@example.org");
+  await fill("password", adminPassword);
+  await submit("form .start", "/admin-dashboard");
   await nav("/admin-dashboard");
   await check("admin-dashboard");
   await nav("/admin-users");
   await fill("q", "Sample");
   await click("form .start");
-  await p.waitForURL("**/admin-users?q=Sample");
+  await p.waitForURL("**/admin-users?q=Sample*");
   await check("users");
-  assert.equal(await p.locator(".line > .danger").count(), 1);
+  assert.equal(await p.locator(".admin-list li").count(), 1);
   assert(!/scrypt:|local-example-key|gAAAA/.test(await p.content()));
-  await click(".line > .danger");
-  await submit("dialog .danger", "/admin-login");
+  await click(".admin-list li > .danger");
+  await fill("confirm", await p.locator("dialog small").innerText());
+  await fill("password", adminPassword);
+  await click("dialog .danger");
+  await p.waitForSelector(".notice.success");
+  if (await p.locator(".menu").isVisible()) await click(".menu");
+  await submit('form[action="/admin-logout"] button:visible', "/admin-login");
   await nav("/test");
   for (const path of ["/admin", "/admin/"]) {
     const response = await p.goto(base + path);

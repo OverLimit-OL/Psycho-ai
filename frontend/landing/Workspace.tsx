@@ -12,7 +12,6 @@ import {
   Menu,
   X,
   ArrowUpRight,
-  Users,
   Trash2,
   Eye,
   EyeOff,
@@ -23,6 +22,7 @@ import { Context, Data, usePage, Token } from "./model";
 import { Diary, History } from "./Journal";
 import cover from "./journal.webp";
 import "./workspace.css";
+import { Admin } from "./Admin";
 import "./section-reveal.css";
 import { LanguagePill } from "./LanguagePill";
 import { Friend } from "./Play";
@@ -176,13 +176,15 @@ export function Workspace({ data: initial }: { data: Data }) {
 
   const admin = view.startsWith("admin_");
   const auth = ["register", "login", "admin_login", "test"].includes(view);
-  const playfulAuth = view === "register" || view === "login";
-  const playful = playfulAuth || journal;
+  const playfulAuth =
+    view === "register" || view === "login" || view === "admin_login";
+  const playful = playfulAuth || journal || admin;
   const publicPage = auth || view === "404";
   const links = admin
     ? [
         ["/admin-dashboard", t("نظرة عامة", "Overview")],
         ["/admin-users", t("المستخدمون", "Users")],
+        ["/admin-keys", t("المفاتيح والاستخدام", "Keys & usage")],
       ]
     : [
         ["/dashboard", t("الرئيسية", "Home")],
@@ -201,10 +203,20 @@ export function Workspace({ data: initial }: { data: Data }) {
           {label}
         </a>
       ))}
-      <a href={admin ? "/admin-logout" : "/logout"}>
-        <LogOut size={17} />
-        {t("خروج", "Sign out")}
-      </a>
+      {admin ? (
+        <form method="post" action="/admin-logout">
+          <Token />
+          <button>
+            <LogOut size={17} />
+            {t("خروج", "Sign out")}
+          </button>
+        </form>
+      ) : (
+        <a href="/logout">
+          <LogOut size={17} />
+          {t("خروج", "Sign out")}
+        </a>
+      )}
     </>
   );
   useEffect(() => {
@@ -342,7 +354,9 @@ export function Workspace({ data: initial }: { data: Data }) {
                 : chatting || view === "write"
                   ? "play journal-home"
                   : "workspace play journal-home"
-              : "workspace"
+              : admin
+                ? "workspace play admin-home"
+                : "workspace"
         }
         onKeyDown={(e) => {
           if (e.key === "Escape") setOpen(false);
@@ -357,7 +371,7 @@ export function Workspace({ data: initial }: { data: Data }) {
           {journal && !settings && <Atmosphere />}
           <header dir={playful ? "ltr" : undefined}>
             {playful ? (
-              <a className="play-brand" href="/?concept=play" dir="ltr">
+              <a className="play-brand" href="/" dir="ltr">
                 <img src="/static/identity/symbol-ink.svg" alt="" />
                 PsychoAI
               </a>
@@ -472,7 +486,7 @@ export function Workspace({ data: initial }: { data: Data }) {
           ) : view === "dashboard" ? (
             <Dashboard />
           ) : (
-            <main className="desk">
+            <main className={admin ? "admin-desk" : "desk"}>
               {view === "404" ? (
                 <div className="quiet">
                   <h1>404</h1>
@@ -508,6 +522,34 @@ export function Workspace({ data: initial }: { data: Data }) {
 function Messages() {
   const { data, t } = usePage();
   const messages: Record<string, [string, string]> = {
+    "Provider updated": [
+      "حُفظت إعدادات مزوّد الخدمة.",
+      "Provider settings saved.",
+    ],
+    "Provider invalid": [
+      "راجع المفتاح وإعدادات التشفير.",
+      "Check the API key and server encryption settings.",
+    ],
+    "Provider failed": [
+      "تعذّر حفظ التغييرات.",
+      "Could not save provider settings.",
+    ],
+    "Admin expired": [
+      "انتهت جلسة الإدارة. سجّل الدخول مجددًا.",
+      "Admin session expired. Sign in again.",
+    ],
+    "Admin wait": [
+      "محاولات كثيرة. انتظر خمس دقائق.",
+      "Too many attempts. Try again in five minutes.",
+    ],
+    "Admin mismatch": [
+      "راجع البريد والحساب المحدد.",
+      "Account details did not match. Check the selected email.",
+    ],
+    "Admin failed": [
+      "تعذّر حذف الحساب. حاول مجددًا.",
+      "Could not delete the account. Try again.",
+    ],
     "Expired form": [
       "انتهت صلاحية النموذج. راجع الحساب ثم حاول مرة أخرى.",
       "This form expired. Check the current account and try again.",
@@ -681,7 +723,10 @@ function Secret({
   register?: boolean;
 }) {
   const { t, data, lang } = usePage();
-  const account = data.view === "login" || data.view === "register";
+  const account =
+    data.view === "login" ||
+    data.view === "register" ||
+    data.view === "admin_login";
   const [show, set] = useState(false);
   return (
     <label>
@@ -734,7 +779,10 @@ function Name() {
 }
 function Email() {
   const { data, t, lang } = usePage();
-  const account = data.view === "login" || data.view === "register";
+  const account =
+    data.view === "login" ||
+    data.view === "register" ||
+    data.view === "admin_login";
   return (
     <label>
       {t("البريد الإلكتروني", "Email")}
@@ -798,7 +846,14 @@ function Auth({ playful }: { playful: boolean }) {
             </a>
           </div>
         )}
-        {reset ? (
+        {admin && !data.props.adminEnabled ? (
+          <div className="notice" role="status">
+            {t(
+              "دخول الإدارة غير مفعّل على هذا الخادم.",
+              "Admin access is disabled on this server.",
+            )}
+          </div>
+        ) : reset ? (
           <form className="stack" action="/reset-password" method="post">
             <Token />
             <input type="hidden" name="token" value={location.hash.slice(1)} />
@@ -865,13 +920,7 @@ function Auth({ playful }: { playful: boolean }) {
                       className="under"
                       target="_blank"
                       rel="noreferrer"
-                      href={
-                        data.props.staticPreview
-                          ? "/privacy"
-                          : playful
-                            ? "/?concept=play#data"
-                            : "/#data"
-                      }
+                      href={data.props.staticPreview ? "/privacy" : "/#data"}
                     >
                       {t(
                         "توضيح استخدام البيانات وحدود التحليل",
@@ -881,7 +930,7 @@ function Auth({ playful }: { playful: boolean }) {
                   </span>
                 </label>
               </>
-            ) : playful ? (
+            ) : playful && !admin ? (
               <PasswordHelp />
             ) : (
               !admin && (
@@ -1051,62 +1100,5 @@ function Settings() {
         </div>
       </div>
     </div>
-  );
-}
-function Admin() {
-  const {
-    data: { view, props },
-    t,
-  } = usePage();
-  const list = view === "admin_users";
-  return (
-    <>
-      <h1>{list ? t("المستخدمون", "Users") : t("نظرة عامة", "Overview")}</h1>
-      {list ? (
-        <form action="/admin-users" className="line">
-          <input
-            aria-label={t("بحث", "Search")}
-            name="q"
-            defaultValue={props.query}
-            placeholder={t("الاسم أو البريد", "Name or email")}
-          />
-          <button className="start">{t("بحث", "Search")}</button>
-          {props.query && <a href="/admin-users">{t("مسح", "Clear")}</a>}
-        </form>
-      ) : (
-        <div className="shortcuts">
-          <span>
-            {props.count} {t("مستخدم", "users")}
-          </span>
-          <span>
-            {props.total} {t("تدوينة", "entries")}
-          </span>
-          <a href="/admin-users">
-            <Users />
-            {t("إدارة المستخدمين", "Manage users")}
-          </a>
-        </div>
-      )}
-      {props.people?.length ? (
-        props.people.map(({ name, email, id, method }) => (
-          <div className="line" key={email}>
-            <div>
-              <bdi>{name}</bdi>
-              <small dir="ltr">{email}</small>
-            </div>
-            {id && (
-              <>
-                <span>
-                  {method === "google" ? "Google" : t("كلمة مرور", "Password")}
-                </span>
-                <Delete action={"/admin-delete-user/" + id} name={name} />
-              </>
-            )}
-          </div>
-        ))
-      ) : (
-        <p>{t("لا توجد نتائج.", "No users found.")}</p>
-      )}
-    </>
   );
 }

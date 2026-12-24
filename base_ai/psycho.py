@@ -133,7 +133,7 @@ class Provider:
     key: str = field(repr=False)
 
 
-def providers(api_key, allow_fallback=True):
+def providers(api_key, allow_fallback=True, shared_keys=None):
     candidates = [
         Provider(
             "Gemini",
@@ -159,6 +159,9 @@ def providers(api_key, allow_fallback=True):
                 ),
             ]
         )
+    if shared_keys is not None:
+        candidates = [Provider(p.name, p.endpoint, p.model, shared_keys[p.name])
+                      for p in candidates if p.name in shared_keys]
     return [p for p in candidates if p.key and p.key.strip()]
 
 
@@ -167,8 +170,9 @@ class AnalysisUnavailable(RuntimeError):
 
 
 class PsychoAnalyzer:
-    def __init__(self, api_key: str, *, allow_fallback=True, transport=None):
-        self.providers = providers(api_key, allow_fallback)
+    def __init__(self, api_key: str, *, allow_fallback=True, transport=None, shared_keys=None, report=None):
+        self.providers = providers(api_key, allow_fallback, shared_keys)
+        self.report = report
         self.transport = transport
 
     def _tokens(self, provider: Provider, text: str) -> Iterator[str]:
@@ -268,6 +272,10 @@ class PsychoAnalyzer:
                             "mermaid": preview[1],
                         }
                 result = PsychoAnalysisResult.model_validate_json(raw)
+            except GeneratorExit:
+                if self.report:
+                    self.report(provider.name, "interrupted")
+                raise
             except (
                 httpx.HTTPError,
                 ValueError,
@@ -277,7 +285,11 @@ class PsychoAnalyzer:
                 IndexError,
                 RecursionError,
             ):
+                if self.report:
+                    self.report(provider.name, "failed")
                 continue
+            if self.report:
+                self.report(provider.name, "completed")
             yield {"type": "complete", "result": result}
             return
         raise AnalysisUnavailable("No provider returned a complete reflection")

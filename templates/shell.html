@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='landing/site.css') }}">
   </head>
   <body>
-    {% if view == "home" and request.args.get("concept") == "play" %}
+    {% if view == "home" %}
     {% include "play_loader.html" %}
     {% endif %}
     <div id="root"></div>

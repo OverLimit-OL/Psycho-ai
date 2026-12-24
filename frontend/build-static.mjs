@@ -37,7 +37,7 @@ const html = readFileSync(join(landing, "index.html"), "utf8")
     <script>
       if(location.pathname==="/"){
         const url=new URL(location.href);
-        url.searchParams.set("concept","play");
+        url.searchParams.delete("concept");
         history.replaceState(null,"",url);
       }
     </script>`,

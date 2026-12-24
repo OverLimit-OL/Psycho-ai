@@ -1,6 +1,2 @@
-{% if request.args.get("concept") in ("journal", "night", "precision") %}
-{% include "preview.html" %}
-{% else %}
 {% set view = 'home' %}
 {% include 'shell.html' %}
-{% endif %}

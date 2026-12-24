@@ -8,6 +8,8 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import secrets
+from werkzeug.security import generate_password_hash
 from cryptography.fernet import Fernet
 from werkzeug.serving import make_server
 
@@ -89,13 +91,19 @@ with tempfile.TemporaryDirectory() as tmp:
     main.id_token.verify_oauth2_token = lambda *args, **kwargs: dict(
         name="Demo Google", email="demo-google@example.org", email_verified=True, sub="fixture-google"
     )
-    main.app.config.update(TESTING=True)
-    with main.app.test_client() as client:
-        with client.session_transaction() as session:
-            session["admin_logged_in"] = True
-        seed = client.get_cookie("session").value
+    password = secrets.token_urlsafe(24)
+    main.app.config.update(TESTING=True, ADMIN_EMAIL="admin@example.org",
+                           ADMIN_PASSWORD_HASH=generate_password_hash(password))
+    if "--admin" in sys.argv:
+        names = ["Nora Rivers", "Mona Ali", "آدم خالد", "Leila Stone", "نور أحمد"]
+        with main.conn:
+            main.conn.executemany(
+                "INSERT INTO users(full_name,email,password) VALUES(?,?,?)",
+                [(names[i % 5], f"reader{i}@example.org", None if i % 3 == 0 else "disabled")
+                 for i in range(25)],
+            )
     with make_server("127.0.0.1", 0, main.app, threaded=True) as server:
-        print(server.server_port, seed, flush=True)
+        print(server.server_port, password, flush=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         sys.stdin.readline()
         server.shutdown()

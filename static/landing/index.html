@@ -246,7 +246,7 @@
   (() => {
     const intro = document.getElementById("journal-intro");
     const query = new URLSearchParams(location.search);
-    if (location.pathname !== "/" || query.get("concept") !== "play") {
+    if (location.pathname !== "/") {
       intro.remove();
       return;
     }

@@ -50,7 +50,7 @@
 - **Previous session viewer** — reload and review any past conversation in the chat UI
 
 ### 🛡️ Admin Panel
-- **Admin dashboard** — view total user count, session count, and recent users at a glance
+- **Admin dashboard** — view account totals by sign-in method, the five newest accounts and the number of legacy server reflections
 - **User management** — search, browse, and delete user accounts
 - **Admin authentication** — separate login flow for admin access
 
@@ -175,6 +175,26 @@ Run Flask for real accounts. The standalone frontend build remains a preview. Fl
 - Guests and accounts have separate local journals, chat histories and profile preferences. Signing out leaves local writing on the device. Sign in again on the same browser origin to reopen it. Browser storage is not encrypted by the app. Account deletion clears its server records and attempts to clear that account’s local data in the current browser. Other devices retain local copies.
 - Run `venv/bin/python -B -m unittest discover -s tests` from the repository root. In `frontend`, run `npm run build:static`, `node tests/user-accounts.mjs` and `node tests/analysis-stream.mjs`. The tests use temporary databases and simulated providers.
 
+### Local admin access
+
+Flask supports one administrator. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` in the private server environment and restart Flask. Without configuration the admin form is disabled. Generate the Werkzeug hash locally with the command below and preserve the literal dollar signs in the result.
+
+```sh
+venv/bin/python -c 'from getpass import getpass; from werkzeug.security import generate_password_hash; print(generate_password_hash(getpass("Admin password: ")))'
+```
+
+Open `/admin-login` in a separate browser profile. Signing in replaces any user session in that browser. Admin sessions expire after 30 minutes. Changing either configured value invalidates existing admin sessions. Five failed password checks in five minutes block further attempts for that address until the window resets. The limiter is local to a single process. Use shared limits across workers before scaling out.
+
+User deletion requires the exact account email and the administrator password. It removes the account and server history, invalidates account access and leaves device-local journals untouched. Search terms appear in URLs, so restrict access to request logs. Run `node tests/admin.mjs` from `frontend` after building the landing bundle to test with an isolated database.
+
+### Shared AI keys and usage
+
+Use `/admin-keys` to add or replace one shared key per provider. Set a stable private `FERNET_KEY` before saving. Generate it once with `venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` and store it separately from the database. Keep the working directory private and persistent. The app writes encrypted overrides and daily counts to `.psychoai/shared.sqlite3` there. If the encryption key changes, locked providers are skipped.
+
+A saved key takes priority over the environment key. Pausing skips the provider. Removing a saved key leaves an existing environment key paused until explicitly enabled. Saving never sends a test request. Verify free-tier limits and billing in the provider account.
+
+Usage counts completed, failed and interrupted shared attempts by provider and UTC day, including retries. Personal requests are excluded. The seven-day view groups attempts across key replacements and updates on page load. Counts are independent of the per-network allowance. No prompt, IP address, user ID or response is included in these aggregates.
+
 ## 🔗 Main Routes
 
 | Route               | Purpose                                      |
@@ -191,6 +211,7 @@ Run Flask for real accounts. The standalone frontend build remains a preview. Fl
 | `/settings?section=account` | Edit profile, security, exports and deletion |
 | `/account/history` | Read earlier account reflections |
 | `/logout` | End the current session with a protected POST |
+| `/admin-keys`       | Shared provider keys and usage                |
 | `/admin-login`      | Admin login page                             |
 | `/admin-dashboard`  | Admin metrics overview                       |
 | `/admin-users`      | Admin user search and management             |
@@ -218,7 +239,7 @@ flowchart LR
 
 - Run `python -B -m unittest discover -s tests` for the API tests. From `frontend`, run `npm run build:static` then `node tests/analysis-stream.mjs` for the isolated browser test with simulated provider streams.
 - The app currently uses filesystem-backed Flask sessions in `flask_session/`.
-- Admin credentials are defined in `main.py`; change them before deploying outside a local/demo environment.
+- Keep the database, admin configuration and session files out of release bundles.
 - Do not commit `.env`, local database files, virtual environments, or generated session files.
 
 ---

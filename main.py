@@ -1,10 +1,15 @@
 from flask import abort, g, Flask, render_template, redirect, request, session, make_response, jsonify, flash
 from flask_session import Session
-from datetime import timedelta, date
+from datetime import timedelta
+from functools import wraps
+from threading import Lock
+import hashlib
+from flask import url_for
 import sqlite3, os, uuid, re, csv, io
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 from base_ai.service import service
+from base_ai import shared
 from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError
 from google.oauth2 import id_token
@@ -91,7 +96,9 @@ app.config.update(
 
 @app.route('/')
 def main():
-    return render_template('home.html')
+    if "concept" in request.args:
+        return redirect(url_for("main", **{k: vs for k, vs in request.args.lists() if k != "concept"}))
+    return render_template("home.html")
 
 ACCOUNT = "/settings?section=account"
 
@@ -245,6 +252,9 @@ def valid_password(value):
 
 @app.errorhandler(CSRFError)
 def expired_form(error):
+    if (request.endpoint or "").startswith("admin_"):
+        flash("Expired form", "error")
+        return redirect("/admin-login")
     if request.endpoint in ("edit", "change_password", "logout", "login", "register", "forgot_password", "reset_password"):
         flash("Expired form", "error")
         if session.get("user_id"):
@@ -556,77 +566,175 @@ def download_history():
     return resp
 
 
-@app.route('/admin-login', methods=['GET', 'POST'])
-def admin_login():
-    if request.method == 'GET':
-        if session.get('admin_logged_in'):
-            return redirect('/admin-dashboard')
-        return render_template('admin_login.html')
-    else:
-        email = request.form.get('email')
-        password = request.form.get('password')
-        
-        # Hardcoded Admin Credentials
-        if email == 'admin@psychoai.com' and password == 'admin':
-            session['admin_logged_in'] = True
-            return redirect('/admin-dashboard')
-        else:
-            flash('بيانات تسجيل الدخول غير صحيحة', 'error')
-            return redirect('/admin-login')
+# One operator, configured outside the repository. Ignore legacy boolean sessions.
+app.config.update(
+    ADMIN_EMAIL=os.getenv("ADMIN_EMAIL", "").strip().lower(),
+    ADMIN_PASSWORD_HASH=os.getenv("ADMIN_PASSWORD_HASH", ""),
+)
+_admin_failures = {}
+_admin_lock = Lock()
 
-@app.route('/admin-dashboard')
-def admin_dashboard():
-    if not session.get('admin_logged_in'):
-        return redirect('/admin-login')
-    db.execute('SELECT COUNT(id) FROM users')
-    users_count = db.fetchone()[0]
-    db.execute('SELECT COUNT(id) FROM history')
-    history_count = db.fetchone()[0]
-    db.execute('SELECT full_name, email FROM users LIMIT 3')
-    users = db.fetchall()
-    today_date = date.today().strftime("%Y-%m-%d")
-    
-    return render_template('admin_dashboard.html', today_date=today_date, users_count=users_count, history_count=history_count, users=users)
 
-@app.route('/admin-users')
-def admin_users():
-    if not session.get('admin_logged_in'):
-        return redirect('/admin-login')
-    
-    query = request.args.get('q')
-    if query:
-        search_term = f"%{query}%"
-        db.execute('SELECT * FROM users WHERE full_name LIKE ? OR email LIKE ? ORDER BY id DESC', (search_term, search_term))
-    else:
-        db.execute('SELECT * FROM users ORDER BY id DESC')
-        
-    users = db.fetchall()
-    
-    return render_template('admin_users.html', users=users)
+def admin_identity():
+    email, digest = app.config["ADMIN_EMAIL"], app.config["ADMIN_PASSWORD_HASH"]
+    if email and digest.startswith(("scrypt:", "pbkdf2:")) and digest.count("$") == 2:
+        return hashlib.sha256(f"{email}\0{digest}".encode()).hexdigest()
+    return None
 
-@app.route('/admin-delete-user/<int:user_id>', methods=['POST'])
-def admin_delete_user(user_id):
-    if not session.get('admin_logged_in'):
-        return redirect('/admin-login')
-    
+
+def admin_active():
+    identity = admin_identity()
+    return bool(identity and session.get("admin_identity") == identity
+                and time.time() < session.get("admin_until", 0))
+
+
+def admin_required(handler):
+    @wraps(handler)
+    def protected(*args, **kwargs):
+        if not admin_active():
+            if session.pop("admin_identity", None):
+                session.clear()
+                flash("Admin expired", "error")
+            return redirect("/admin-login")
+        return handler(*args, **kwargs)
+    return protected
+
+
+def admin_password_ok(email):
+    # Both login and destructive actions use the same per-address budget.
+    address = request.remote_addr
+    now = time.monotonic()
+    with _admin_lock:
+        for ip, (_, until) in list(_admin_failures.items()):
+            if until <= now:
+                del _admin_failures[ip]
+        attempts, until = _admin_failures.get(address, (0, now + 300))
+        if attempts >= 5:
+            flash("Admin wait", "error")
+            return False
+        _admin_failures[address] = (attempts + 1, until)
+    password = request.form.get("password", "")
     try:
-        # Delete user's history first (foreign key constraint usually handles this but good to be explicit)
-        db.execute('DELETE FROM history WHERE user_id = ?', (user_id,))
-        # Delete user
-        db.execute('DELETE FROM users WHERE id = ?', (user_id,))
-        conn.commit()
-        flash('User deleted successfully', 'success')
-        session.clear()
-    except Exception as e:
-        conn.rollback()
-        flash(f'Error deleting user: {str(e)}', 'error')
-        
-    return redirect('/admin-users')
+        valid = (0 < len(password) <= 512 and
+                 check_password_hash(app.config["ADMIN_PASSWORD_HASH"], password))
+    except ValueError:
+        valid = False
+    if valid and email.strip().lower() == app.config["ADMIN_EMAIL"]:
+        with _admin_lock:
+            _admin_failures.pop(address, None)
+        return True
+    flash("Invalid credentials", "error")
+    return False
 
-@app.route('/admin-logout')
+
+@app.route("/admin-login", methods=["GET", "POST"])
+def admin_login():
+    if admin_active():
+        return redirect("/admin-dashboard")
+    identity = admin_identity()
+    if request.method == "GET" or not identity:
+        return render_template("admin_login.html", props={"adminEnabled": bool(identity)})
+    if not admin_password_ok(request.form.get("email", "")):
+        return redirect("/admin-login")
+    session.clear()
+    session.update(admin_identity=identity, admin_until=time.time() + 1800)
+    session.permanent = False
+    app.session_interface.regenerate(session)
+    return redirect("/admin-dashboard")
+
+
+ADMIN_FIELDS = """SELECT id, full_name AS name, email,
+                  CASE WHEN coalesce(password,'')='' THEN 'google'
+                  ELSE 'password' END AS method FROM users"""
+
+
+@app.get("/admin-dashboard")
+@admin_required
+def admin_dashboard():
+    connection = account_db()
+    counts = connection.execute(
+        """SELECT count(*) AS count, count(nullif(password,'')) AS passwords,
+           (SELECT count(*) FROM history) AS total FROM users"""
+    ).fetchone()
+    people = connection.execute(ADMIN_FIELDS + " ORDER BY id DESC LIMIT 5")
+    return render_template("admin_dashboard.html", props=dict(counts, people=list(map(dict, people)), ai=shared.overview()))
+
+
+@app.get("/admin-keys")
+@admin_required
+def admin_keys():
+    return render_template("shell.html", view="admin_keys", props={"ai": shared.overview()})
+
+
+@app.post("/admin-keys")
+@admin_required
+def admin_update_key():
+    name = request.form.get("provider")
+    action = request.form.get("action")
+    if admin_password_ok(app.config["ADMIN_EMAIL"]):
+        try:
+            if shared.configure(name, action, request.form.get("key", "").strip()):
+                flash("Provider updated", "success")
+            else:
+                flash("Provider invalid", "error")
+        except sqlite3.Error:
+            flash("Provider failed", "error")
+    return redirect("/admin-keys")
+
+
+@app.get("/admin-users")
+@admin_required
+def admin_users():
+    query = request.args.get("q", "").strip()[:254]
+    method = request.args.get("method", "")
+    if method not in ("password", "google"):
+        method = ""
+    params = {"q": query, "method": method}
+    source = f""" FROM ({ADMIN_FIELDS}) WHERE (:method='' OR method=:method)
+              AND (instr(lower(name),lower(:q)) OR instr(lower(email),lower(:q)))"""
+    connection = account_db()
+    count = connection.execute("SELECT count(*)" + source, params).fetchone()[0]
+    pages = max(1, (count + 19) // 20)
+    page = min(pages, max(1, request.args.get("page", 1, type=int)))
+    people = connection.execute("SELECT *" + source + " ORDER BY id DESC LIMIT 20 OFFSET :offset",
+                                dict(params, offset=(page - 1) * 20))
+    return render_template("admin_users.html", props=dict(
+        people=list(map(dict, people)), query=query, method=method,
+        count=count, page=page, pages=pages,
+    ))
+
+
+@app.post("/admin-delete-user/<int:user_id>")
+@admin_required
+def admin_delete_user(user_id):
+    back = redirect(url_for("admin_users", **{
+        k: request.args[k] for k in ("q", "method", "page") if request.args.get(k)
+    }))
+    if not admin_password_ok(app.config["ADMIN_EMAIL"]):
+        return back
+    connection = account_db()
+    try:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            user = connection.execute("SELECT email FROM users WHERE id=?", (user_id,)).fetchone()
+            if not user or request.form.get("confirm", "").strip() != user["email"]:
+                flash("Admin mismatch", "error")
+                return back
+            connection.execute("DELETE FROM history WHERE user_id=?", (user_id,))
+            connection.execute("DELETE FROM users WHERE id=?", (user_id,))
+    except sqlite3.Error:
+        app.logger.exception("Admin deletion failed")
+        flash("Admin failed", "error")
+    else:
+        flash("User deleted successfully", "success")
+    return back
+
+
+@app.post("/admin-logout")
 def admin_logout():
-    session.pop('admin_logged_in', None)
-    return redirect('/admin-login')
+    if session.get("admin_identity"):
+        session.clear()
+    return redirect("/admin-login")
 
 
 @app.errorhandler(404)

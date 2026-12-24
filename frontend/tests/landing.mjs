@@ -43,7 +43,7 @@ export async function checkLanding(page, draft) {
     assert.deepEqual(issues, []);
     await page.keyboard.press("Escape");
     await page.waitForSelector(".theme-trigger:focus");
-    await page.locator(".language").click();
+    await page.locator('.language button[aria-pressed="false"]').click();
   }
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1280, height: 720 });

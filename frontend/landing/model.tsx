@@ -14,6 +14,25 @@ export type Reflection = Scores & {
   trigger_words: string[];
   actionable_tasks: string[];
 };
+export type SharedUsage = {
+  canSave: boolean;
+  days: string[];
+  providers: {
+    name: string;
+    enabled: boolean;
+    configured: boolean;
+    locked: boolean;
+    managed: boolean;
+    paused: boolean;
+  }[];
+  usage: {
+    day: string;
+    provider: string;
+    completed: number;
+    failed: number;
+    interrupted: number;
+  }[];
+};
 export type Data = {
   view: string;
   name: string;
@@ -32,7 +51,13 @@ export type Data = {
     entries?: Entry[];
     saved?: Reflection & Pick<Entry, "date" | "text">;
     failed?: boolean;
-    people?: { id?: number; name: string; email: string; method?: string }[];
+    adminEnabled?: boolean;
+    ai?: SharedUsage;
+    passwords?: number;
+    method?: string;
+    page?: number;
+    pages?: number;
+    people?: { id: number; name: string; email: string; method: string }[];
     total?: number;
     count?: number;
     query?: string;

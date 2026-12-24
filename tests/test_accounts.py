@@ -40,6 +40,91 @@ class AccountTests(unittest.TestCase):
         csrf = view(client.get("/dashboard" if client.get("/account/session").json["workspace"] else "/login"))["csrf"]
         return client.post(path, data=data, headers={"X-CSRFToken": csrf})
 
+    def admin_login(self):
+        self.app.config.update(ADMIN_EMAIL="admin@example.org",
+                               ADMIN_PASSWORD_HASH=self.main.generate_password_hash("Test!1234"))
+        self.admin = dict(email="admin@example.org", password="Test!1234")
+        result = self.post(self.client, "/admin-login", self.admin)
+        self.assertEqual(result.location, "/admin-dashboard")
+
+    def test_admin_access(self):
+        c = self.client
+        self.app.config.update(ADMIN_EMAIL="", ADMIN_PASSWORD_HASH="")
+        with c.session_transaction() as session:
+            session["admin_logged_in"] = True
+        self.assertFalse(view(c.get("/admin-login"))["props"]["adminEnabled"])
+        self.assertEqual(c.get("/admin-users").location, "/admin-login")
+        self.assertEqual(self.post(c, "/admin-delete-user/1", {}).location, "/admin-login")
+        self.post(c, "/login", self.login)
+        self.assertEqual(c.get("/admin-dashboard").location, "/admin-login")
+        previous = c.get_cookie("session").value
+        self.admin_login()
+        self.assertNotEqual(c.get_cookie("session").value, previous)
+        self.assertIsNone(c.get("/account/session").json["workspace"])
+        self.assertEqual(c.get("/admin-logout").status_code, 405)
+        self.assertEqual(c.post("/admin-logout").status_code, 302)
+        self.assertEqual(c.get("/admin-dashboard").status_code, 200)
+        with c.session_transaction() as session:
+            session["admin_until"] = 1
+        self.assertEqual(c.get("/admin-dashboard").location, "/admin-login")
+        self.admin_login()
+        self.app.config["ADMIN_EMAIL"] = "different@example.org"
+        self.assertEqual(c.get("/admin-users").location, "/admin-login")
+
+    def test_admin_deletion(self):
+        self.admin_login()
+        c = self.client
+        user = self.app.test_client()
+        self.post(user, "/login", self.login)
+        db = self.main.conn
+        with db:
+            db.execute("INSERT INTO history(user_id,usr_req) VALUES(1,'private fixture')")
+        props = view(c.get("/admin-dashboard"))["props"]
+        self.assertEqual((props["count"], props["passwords"], props["total"]), (1, 1, 1))
+        self.assertEqual(set(props["people"][0]), {"id","name","email","method"})
+        self.assertEqual(view(c.get("/admin-users?q=نور"))["props"]["count"], 1)
+        self.assertEqual(view(c.get("/admin-users?q=%25"))["props"]["count"], 0)
+        path = "/admin-delete-user/1"
+        form = dict(confirm=self.login["email"], password=self.admin["password"])
+        c.post(path, data=form)
+        self.post(c, path, dict(form, confirm="wrong@example.org"))
+        self.post(c, path, dict(form, password="wrong"))
+        self.assertTrue(user.get("/account/session").json["workspace"])
+        self.assertEqual(db.execute("SELECT count(*) FROM history").fetchone()[0], 1)
+        self.post(c, path, form)
+        self.assertIsNone(user.get("/account/session").json["workspace"])
+        for table in ("users", "history", "account_sessions"):
+            self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+        self.assertEqual(c.get("/admin-users").status_code, 200)
+
+    def test_admin_keys(self):
+        c = self.client
+        self.assertEqual(c.get("/admin-keys").location, "/admin-login")
+        self.admin_login()
+        form = dict(provider="Gemini", action="save", key="fixture-admin-key",
+                    password=self.admin["password"])
+        c.post("/admin-keys", data=form)
+        self.post(c, "/admin-keys", dict(form, password="wrong"))
+        self.assertFalse(self.main.shared.overview()["providers"][0]["managed"])
+        self.post(c, "/admin-keys", form)
+        self.assertNotIn(form["key"].encode(), c.get("/admin-keys").data)
+        self.assertEqual(self.main.shared.resolve()[0]["Gemini"], form["key"])
+        with patch.dict(os.environ, FERNET_KEY=Fernet.generate_key().decode()):
+            self.assertTrue(self.main.shared.overview()["providers"][0]["locked"])
+            self.assertNotIn("Gemini", self.main.shared.resolve()[0])
+        for action in ("pause", "resume", "remove"):
+            self.post(c, "/admin-keys", dict(form, action=action))
+            self.assertEqual("Gemini" in self.main.shared.resolve()[0], action=="resume")
+
+    def test_admin_throttle(self):
+        self.admin_login()
+        self.post(self.client, "/admin-logout", {})
+        for _ in range(5):
+            self.post(self.client, "/admin-login", dict(self.admin, password="wrong"))
+        result = self.post(self.client, "/admin-login", self.admin)
+        self.assertEqual(result.location, "/admin-login")
+        self.assertIn(["error", "Admin wait"], view(self.client.get(result.location))["messages"])
+
     def test_sessions(self):
         c = self.client
         c.set_cookie("user_id","1")

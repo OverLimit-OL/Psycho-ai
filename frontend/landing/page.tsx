@@ -11,9 +11,6 @@ import {
   CircleHelp,
   Volume2,
   Square,
-  Globe2,
-  Menu,
-  X,
   Feather,
   LockKeyhole,
   ChartNoAxesColumn,
@@ -22,7 +19,6 @@ import {
   ArrowUp,
 } from "lucide-react";
 import { writingPrompts, Practice, Week, GettingStarted } from "./Guide";
-import { Cover } from "./Cover";
 import { ThemePicker } from "./ThemePicker";
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/inter";
@@ -30,7 +26,7 @@ import "./tokens.css";
 import "./colors.css";
 import "./page.css";
 import "./guide.css";
-import { Insight, Privacy, Review, Moods, FaqEntry } from "./Previews";
+import { Privacy, Review, Moods, FaqEntry } from "./Previews";
 import "./landing.css";
 import { Licenses } from "./Licenses";
 import { Information } from "./Information";
@@ -41,7 +37,6 @@ import twig from "./false-olive.jpg";
 import journalCat from "./journal-cat.webp";
 import foundCat from "./found-cat.webp";
 import { Play, PlayNav } from "./Play";
-const playful = new URLSearchParams(location.search).get("concept") === "play";
 const catRoute =
   location.pathname === "/admin" || location.pathname === "/admin/";
 function usePageLanguage(fixedLayout: boolean) {
@@ -92,7 +87,7 @@ function usePageLanguage(fixedLayout: boolean) {
 }
 function CatNotFound() {
   const { english, switchLanguage, lang, textDir, t } = usePageLanguage(true);
-  const home = "/?concept=play";
+  const home = "/";
   const sound = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   // Browsers can deny audible autoplay until the first user gesture.
@@ -282,12 +277,12 @@ function Landing() {
     setPrompt(next === null ? 0 : [4, 1, 3, 2, 0][next]);
   }
   const { english, switchLanguage, lang, textDir, t } =
-    usePageLanguage(playful);
+    usePageLanguage(true);
   const [menu, showMenu] = useState(false);
   const header = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!menu || !playful) return;
+    if (!menu) return;
     const desktop = matchMedia("(min-width: 1151px)");
     const dismiss = () => showMenu(false);
     const outside = (event: PointerEvent) => {
@@ -393,14 +388,12 @@ function Landing() {
   };
   // Reserve the taller translation at the current width, including after zoom.
   // Only the active translation is readable or selectable.
-  const copy = playful
-    ? (ar: string, en: string) => (
+  const copy = (ar: string, en: string) => (
         <span className="paired-copy" data-alternate={english ? ar : en}>
           <span>{t(ar, en)}</span>
         </span>
-      )
-    : t;
-  const prompts = writingPrompts(t, playful);
+      );
+  const prompts = writingPrompts(t, true);
   function setLanguage(next: boolean) {
     switchLanguage(next);
     showMenu(false);
@@ -452,7 +445,7 @@ function Landing() {
       ),
     ],
     [
-      copy(playful ? "تأمّل" : "ثِق", "Reflect"),
+      copy("تأمّل", "Reflect"),
       copy(
         "يقرأ Gemini ما كتبته ويقترح خطوات صغيرة بناءً على كلماتك. اختر منها ما يلائمك.",
         "Gemini reads your entry and suggests small steps based on your words. Choose what feels useful.",
@@ -529,7 +522,7 @@ function Landing() {
   return (
     <div
       id="top"
-      className={playful ? "play" : undefined}
+      className="play"
       onKeyDown={(e) => {
         if (e.key === "Escape" && menu) {
           showMenu(false);
@@ -547,53 +540,15 @@ function Landing() {
             showMenu(false);
         }}
       >
-        {playful ? (
-          <a
-            href="#top"
-            className="play-brand"
-            dir="ltr"
-            onClick={() => showMenu(false)}
-          >
-            <img src="/static/identity/symbol-ink.svg" alt="" />
-            PsychoAI
-          </a>
-        ) : (
-          <a href="#top">
-            <img
-              className="logo"
-              src="/static/identity/logo-ink.svg"
-              alt="PsychoAI"
-            />
-          </a>
-        )}
-        {playful ? <PlayNav>{nav}</PlayNav> : <nav>{nav}</nav>}
+        <a href="#top" className="play-brand" dir="ltr" onClick={() => showMenu(false)}>
+          <img src="/static/identity/symbol-ink.svg" alt="" />
+          PsychoAI
+        </a>
+        <PlayNav>{nav}</PlayNav>
         <div className="actions">
-          {playful ? (
-            <LanguagePill english={english} setLanguage={setLanguage} />
-          ) : (
-            <button
-              className="language"
-              lang={lang}
-              aria-label={t(
-                "العربية، التبديل إلى الإنجليزية",
-                "English, switch to Arabic",
-              )}
-              onClick={() => setLanguage(!english)}
-            >
-              <Globe2 size={17} />
-              <span dir="ltr">
-                <span lang="en" aria-current={english}>
-                  EN
-                </span>
-                {" / "}
-                <span lang="ar" aria-current={!english}>
-                  عربي
-                </span>
-              </span>
-            </button>
-          )}
+          <LanguagePill english={english} setLanguage={setLanguage} />
           <ThemePicker
-            lang={english ? "en" : "ar"}
+            lang={lang}
             onOpen={() => showMenu(false)}
           />
           {login}
@@ -607,7 +562,7 @@ function Landing() {
             aria-expanded={menu}
             onClick={() => showMenu(!menu)}
           >
-            {playful ? <BurgerIcon /> : menu ? <X /> : <Menu />}
+            <BurgerIcon />
           </button>
         </div>
         {menu && (
@@ -617,93 +572,23 @@ function Landing() {
             className="drawer"
             onClick={() => showMenu(false)}
           >
-            {playful
-              ? links.map((link) => (
-                  <DrawerLink key={link.href} {...link} dir={textDir} />
-                ))
-              : nav}
+            {links.map((link) => (
+              <DrawerLink key={link.href} {...link} dir={textDir} />
+            ))}
             {login}
           </nav>
         )}
       </header>
       <main>
-        {playful ? (
-          <Play
-            english={english}
-            prompt={prompts[prompt][0]}
-            t={t}
-            selected={mood}
-            choose={chooseMood}
-          />
-        ) : (
-          <section className="hero">
-            <div className="opening">
-              <div className="gemini-badge">
-                <Sparkles size={16} />
-                {t(
-                  "يومياتك الذكية المدعومة بـ Gemini",
-                  "Your journal, powered by Gemini",
-                )}
-              </div>
-              <h1>
-                {t("ماذا بقي في بالك", "What stayed with")}
-                <br />
-                <span className="inkline" key={lang}>
-                  {t("من اليوم؟", "you today?")}
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 300 24"
-                    preserveAspectRatio="none"
-                  >
-                    <path
-                      pathLength="1"
-                      d="M4 18Q132 -2 296 12Q233 12 156 20"
-                    />
-                  </svg>
-                </span>
-              </h1>
-              <p>
-                {t(
-                  "اكتب بحرية واحفظ يومياتك في المتصفح. للضيف ١٠ استخدامات مجانية يوميًا أو يمكنك استخدام مفتاح Gemini الخاص بك.",
-                  "Write freely in your browser. Get 10 free AI uses a day as a guest, or use your own Gemini key.",
-                )}
-              </p>
-              <div className="buttons">
-                <a className="start" href="/register">
-                  <Feather size={18} />
-                  {t("أنشئ حساب مجاناً", "Create a free account")}
-                </a>
-                <a className="try" href={document.documentElement.dataset.service === "flask" ? "/guest" : "/dashboard"}>
-                  {t("الدخول كضيف", "Continue as guest")}
-                </a>
-                <a className="try" href="#practice">
-                  {t("جرّب الكتابة", "Try writing")}
-                  <ChevronDown size={17} />
-                </a>
-              </div>
-              <ul className="trust">
-                <li>
-                  <LockKeyhole />
-                  {t("مسوّدة محلية", "Local draft")}
-                </li>
-                <li>
-                  <ChartNoAxesColumn />
-                  {t("تتبّع المشاعر", "Mood tracking")}
-                </li>
-                <li>
-                  <Sparkles />
-                  {t("تحليل عند الطلب", "On-demand insights")}
-                </li>
-              </ul>
-            </div>
-            <div className="hero-visual">
-              <Cover english={english} />
-              <Insight t={t} />
-            </div>
-          </section>
-        )}
+        <Play
+          english={english}
+          prompt={prompts[prompt][0]}
+          t={t}
+          selected={mood}
+          choose={chooseMood}
+        />
         <Practice
-          inputDir={playful ? textDir : undefined}
+          inputDir={textDir}
           copy={copy}
           t={t}
           index={prompt}
@@ -730,7 +615,7 @@ function Landing() {
                       onClick={() => selectPage(i)}
                       aria-pressed={i === page}
                     >
-                      {playful && <Icon size={17} aria-hidden="true" />}
+                      <Icon size={17} aria-hidden="true" />
                       {name}
                     </button>
                   );
@@ -775,8 +660,8 @@ function Landing() {
           </section>
         </div>
         <Week copy={copy} t={t} />
-        <Privacy playful={playful} copy={copy} t={t} />
-        <GettingStarted playful={playful} copy={copy} t={t} />
+        <Privacy playful copy={copy} t={t} />
+        <GettingStarted playful copy={copy} t={t} />
         <section id="faq">
           <h2 dir={textDir}>{faq}</h2>
           <div dir={textDir}>

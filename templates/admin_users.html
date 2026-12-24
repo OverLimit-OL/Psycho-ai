@@ -1,9 +1,2 @@
 {% set view = 'admin_users' %}
-{% set people = [] %}
-{% for user in users %}
-{% set person = dict(name=user.full_name, email=user.email) %}
-{% if view == 'admin_users' %}{% set _ = person.update(id=user.id, method='password' if user.password else 'google') %}{% endif %}
-{% set _ = people.append(person) %}
-{% endfor %}
-{% set props = dict(people=people, count=users_count|default(0), total=history_count|default(0), query=request.args.get('q','')) %}
 {% include 'shell.html' %}
